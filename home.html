@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stashio Home</title>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --white: #ffffff;
+            --text-main: #333;
+            --text-light: #666;
+            --green: #2ecc71;
+            --red: #e74c3c;
+            --blue: #3498db;
+            --border-radius: 12px;
+            --shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 10px;
+            color: var(--text-main);
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+
+        /* Top Dashboard Section */
+        .dashboard-card {
+            background: var(--white);
+            border-radius: var(--border-radius);
+            padding: 15px;
+            box-shadow: var(--shadow);
+            margin-bottom: 15px;
+        }
+
+        .dash-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+        .dash-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+            margin-bottom: 0;
+        }
+
+        .stat-item {
+            text-align: center;
+            flex: 1;
+            position: relative;
+        }
+        
+        .stat-item:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 10%;
+            height: 80%;
+            width: 1px;
+            background: #eee;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: var(--text-main);
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .val-green { color: var(--green); }
+        .val-red { color: var(--red); }
+        .val-blue { color: var(--blue); }
+
+        /* Toggle Button Style */
+        .toggle-btn {
+            display: inline-flex;
+            background: #eee;
+            border-radius: 20px;
+            padding: 2px;
+            margin-left: 5px;
+            vertical-align: middle;
+        }
+        .toggle-btn span {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 15px;
+            cursor: pointer;
+        }
+        .toggle-btn span.active {
+            background: var(--blue);
+            color: white;
+        }
+
+        /* Action Buttons (Purchase/Sell) */
+        .action-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .big-btn {
+            background: var(--white);
+            padding: 20px;
+            border-radius: var(--border-radius);
+            text-align: center;
+            box-shadow: var(--shadow);
+            transition: transform 0.1s;
+        }
+        .big-btn:active { transform: scale(0.98); }
+        .big-btn i {
+            font-size: 24px;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .big-btn span {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        /* Section Containers */
+        .section-container {
+            background: var(--white);
+            border-radius: var(--border-radius);
+            padding: 15px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            padding-bottom: 10px;
+            color: #444;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            text-align: center;
+        }
+
+        .grid-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 5px;
+        }
+
+        .icon-box {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 8px;
+        }
+        .icon-box img {
+            width: 100%;
+            height: auto;
+        }
+        /* Using FontAwesome as placeholder for images */
+        .icon-box i {
+            font-size: 24px;
+        }
+
+        .grid-label {
+            font-size: 13px;
+            color: #333;
+            line-height: 1.2;
+        }
+
+        /* Icon Colors specific classes */
+        .text-orange { color: #f39c12; }
+        .text-blue { color: #3498db; }
+        .text-green { color: #27ae60; }
+        .text-red { color: #c0392b; }
+        .text-purple { color: #8e44ad; }
+        .text-teal { color: #16a085; }
+
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-card">
+        <div class="dash-row">
+            <div class="stat-item">
+                <a href="cashbox.html">
+                    <div class="stat-label">ব্যালেন্স</div>
+                    <div class="stat-value val-green">-২,০৯৫ ৳</div>
+                </a>
+            </div>
+            <div class="stat-item" style="flex: 1.5;"> <div class="stat-label">
+                    আজকের বিক্রি 
+                    <div class="toggle-btn">
+                        <span class="active">দিন</span>
+                        <span onclick="location.href='sales_book.html'">মাস</span>
+                    </div>
+                </div>
+                <a href="sales_book.html">
+                    <div class="stat-value val-blue">৫ ৳</div>
+                </a>
+            </div>
+        </div>
+
+        <div class="dash-row">
+            <div class="stat-item">
+                <a href="expenses_book.html">
+                    <div class="stat-label">আজকের ব্যয়</div>
+                    <div class="stat-value val-red">০ ৳</div>
+                </a>
+            </div>
+            <div class="stat-item">
+                <a href="due_history.html">
+                    <div class="stat-label">বাকি</div>
+                    <div style="font-size: 12px; color: #e74c3c;">দিয়েছি: ০ ৳</div>
+                    <div style="font-size: 12px; color: #2ecc71;">নিয়েছি: ০ ৳</div>
+                </a>
+            </div>
+            <div class="stat-item">
+                <a href="stock_book.html">
+                    <div class="stat-label">স্টক সংখ্যা</div>
+                    <div class="stat-value val-green">২৩৫</div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="action-grid">
+        <a href="purchase.html" class="big-btn">
+            <div class="icon-box" style="margin: 0 auto 10px;">
+                <i class="fa-solid fa-cart-shopping text-orange" style="font-size: 30px;"></i>
+            </div>
+            <span>কেনা</span>
+        </a>
+        <a href="sell.html" class="big-btn">
+            <div class="icon-box" style="margin: 0 auto 10px;">
+                <i class="fa-solid fa-bag-shopping text-blue" style="font-size: 30px;"></i>
+            </div>
+            <span>বেচা</span>
+        </a>
+    </div>
+
+    <div class="section-container">
+        <div class="section-title">খাতা সমূহ</div>
+        <div class="icon-grid">
+            <a href="purchase_book.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-clipboard-list text-orange"></i></div>
+                <div class="grid-label">কেনার খাতা</div>
+            </a>
+            <a href="sales_book.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-file-invoice-dollar text-blue"></i></div>
+                <div class="grid-label">বেচার খাতা</div>
+            </a>
+            <a href="due_book.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-book-open text-purple"></i></div>
+                <div class="grid-label">বাকির খাতা</div>
+            </a>
+            <a href="expenses_book.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-wallet text-red"></i></div>
+                <div class="grid-label">খরচের খাতা</div>
+            </a>
+        </div>
+    </div>
+
+    <div class="section-container">
+        <div class="section-title">আপনার ব্যবসার জন্য</div>
+        <div class="icon-grid">
+            <a href="contacts.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-users text-teal"></i></div>
+                <div class="grid-label">যোগাযোগ</div>
+            </a>
+            <a href="product_list.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-box-open text-orange"></i></div>
+                <div class="grid-label">প্রোডাক্ট লিস্ট</div>
+            </a>
+            <a href="stock_book.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-boxes-stacked text-green"></i></div>
+                <div class="grid-label">স্টকের হিসাব</div>
+            </a>
+            <a href="business_report.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-chart-line text-blue"></i></div>
+                <div class="grid-label">ব্যবসার রিপোর্ট</div>
+            </a>
+        </div>
+    </div>
+
+    <div class="section-container">
+        <div class="section-title">অন্যান্য</div>
+        <div class="icon-grid">
+            <a href="cashbox.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-cash-register text-green"></i></div>
+                <div class="grid-label">Cash Box</div>
+            </a>
+            <a href="app_access.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-mobile-screen-button text-blue"></i></div>
+                <div class="grid-label">App Access</div>
+            </a>
+            <a href="expire_product.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-calendar-xmark text-red"></i></div>
+                <div class="grid-label">Expire Product</div>
+            </a>
+            <a href="printer.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-print text-main"></i></div>
+                <div class="grid-label">Printer</div>
+            </a>
+            <a href="barcode_gen.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-barcode text-purple"></i></div>
+                <div class="grid-label">Random Barcode</div>
+            </a>
+            <a href="recycle_bin.html" class="grid-item">
+                <div class="icon-box"><i class="fa-solid fa-trash-can text-red"></i></div>
+                <div class="grid-label">Recycle Bin</div>
+            </a>
+        </div>
+    </div>
+
+</body>
+</html>

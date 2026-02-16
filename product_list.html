@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Product List - Stashio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0fdf4; -webkit-tap-highlight-color: transparent; }
+        
+        /* Floating Action Button (FAB) Ripple & Animation */
+        .fab {
+            box-shadow: 0 10px 25px rgba(22, 163, 74, 0.4);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .fab:active { transform: scale(0.95); box-shadow: 0 5px 15px rgba(22, 163, 74, 0.3); }
+        
+        .ripple {
+            position: absolute; border-radius: 50%; 
+            background: rgba(255, 255, 255, 0.5); 
+            transform: scale(0); animation: ripple-anim 0.6s linear; 
+            pointer-events: none;
+        }
+        @keyframes ripple-anim { to { transform: scale(4); opacity: 0; } }
+
+        /* Modern Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #86efac; border-radius: 10px; }
+
+        /* iOS Style Toggle Switch */
+        .toggle-checkbox:checked { right: 0; border-color: #16a34a; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #16a34a; }
+        .toggle-checkbox { 
+            right: 0; z-index: 1; border-color: #d1d5db; 
+            transition: all 0.3s; cursor: pointer; 
+            width: 1.5rem; height: 1.5rem; 
+            position: absolute; border-radius: 50%; 
+            margin-top: 2px; margin-left: 2px; 
+            background-color: white; appearance: none; 
+            top: 0; left: 0; border-width: 1px;
+        }
+        .toggle-label { 
+            width: 3rem; height: 1.75rem; 
+            background-color: #e5e7eb; border-radius: 9999px; 
+            position: relative; cursor: pointer; 
+            transition: background-color 0.3s; 
+        }
+        .toggle-checkbox:checked { left: 1.25rem; }
+
+        /* Modal Transitions */
+        .modal-enter { animation: modal-in 0.3s ease-out forwards; }
+        @keyframes modal-in {
+            from { opacity: 0; transform: scale(0.95) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+    </style>
+</head>
+<body class="pb-32">
+
+    <header class="bg-white/90 backdrop-blur-md shadow-sm sticky top-0 z-40 border-b border-green-100">
+        <div class="max-w-3xl mx-auto px-4 py-3">
+            <div class="flex justify-between items-center mb-3">
+                <div class="flex items-center gap-3">
+                    <a href="home.html" class="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center text-green-700 hover:bg-green-100 transition">
+                        <i class="fas fa-arrow-left"></i>
+                    </a>
+                    <h1 class="text-xl font-bold text-gray-800 tracking-tight">Product List</h1>
+                </div>
+                <div class="flex gap-2">
+                    <a href="unit_admin.html" class="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-gray-200 transition">
+                        <i class="fas fa-ruler"></i> Units
+                    </a>
+                    <button onclick="downloadPDF()" class="px-3 py-2 bg-red-50 text-red-600 border border-red-100 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-red-100 transition">
+                        <i class="fas fa-file-pdf"></i> PDF
+                    </button>
+                </div>
+            </div>
+
+            <div class="relative flex items-center gap-2">
+                <div class="relative flex-1 group">
+                    <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 group-focus-within:text-green-600 transition"></i>
+                    <input type="text" id="searchInput" placeholder="Search by name, code..." class="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:bg-white transition shadow-sm text-sm">
+                </div>
+                <button onclick="startScanner('search')" class="bg-gray-900 text-white w-12 h-12 rounded-2xl shadow-lg active:scale-90 transition flex items-center justify-center">
+                    <i class="fas fa-barcode text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-4 py-6">
+        
+        <div id="loading" class="flex flex-col items-center justify-center py-20">
+            <div class="w-12 h-12 border-4 border-green-200 border-t-green-600 rounded-full animate-spin"></div>
+            <p class="mt-4 text-gray-500 font-medium animate-pulse">Loading Inventory...</p>
+        </div>
+
+        <div id="productList" class="grid grid-cols-1 gap-4">
+            </div>
+
+    </main>
+
+    <button onclick="createRipple(event); openModal('add')" class="fab fixed bottom-24 right-6 bg-gradient-to-br from-green-500 to-green-700 text-white w-16 h-16 rounded-full flex items-center justify-center text-3xl z-30 overflow-hidden shadow-green-500/50">
+        <i class="fas fa-plus"></i>
+    </button>
+
+    <div id="productModal" class="fixed inset-0 bg-black/60 hidden z-50 overflow-y-auto backdrop-blur-sm">
+        <div class="min-h-screen px-4 text-center">
+            <span class="inline-block h-screen align-middle">&#8203;</span>
+            <div class="inline-block w-full max-w-lg p-6 my-8 text-left align-middle bg-white shadow-2xl rounded-3xl modal-enter relative">
+                
+                <button onclick="closeModal('productModal')" class="absolute top-4 right-4 w-8 h-8 bg-gray-100 rounded-full text-gray-500 hover:bg-red-100 hover:text-red-500 transition flex items-center justify-center">
+                    <i class="fas fa-times"></i>
+                </button>
+
+                <h3 class="text-xl font-extrabold text-gray-800 mb-6 border-b pb-2" id="modalTitle">Add Product</h3>
+
+                <form id="productForm" class="space-y-5">
+                    <input type="hidden" id="editProductId">
+
+                    <div class="flex justify-center mb-6">
+                        <div class="relative w-32 h-32 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-green-500 transition group overflow-hidden shadow-inner">
+                            <img id="previewImage" src="" class="w-full h-full object-cover hidden absolute top-0 left-0">
+                            <i id="placeholderIcon" class="fas fa-cloud-upload-alt text-gray-400 text-3xl mb-1 group-hover:text-green-500 transition"></i>
+                            <span id="uploadText" class="text-xs text-gray-400 font-medium group-hover:text-green-500">Upload</span>
+                            <input type="file" id="imgInput" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleImageUpload(this)">
+                        </div>
+                        <input type="hidden" id="uploadedImageUrl">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1 ml-1">Product Name</label>
+                        <input type="text" id="pName" required class="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:bg-white outline-none transition font-medium" placeholder="e.g. Matador Ballpen">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1 ml-1">Buy Price</label>
+                            <input type="number" id="pBuyPrice" required class="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none font-bold text-gray-700">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1 ml-1">Sell Price</label>
+                            <input type="number" id="pSellPrice" required class="w-full p-3.5 bg-green-50 border border-green-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none font-bold text-green-700">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1 ml-1">Stock</label>
+                            <input type="number" id="pStock" required class="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1 ml-1">Unit</label>
+                            <select id="pUnit" required class="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none appearance-none font-medium">
+                                </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1 ml-1">Barcode / SKU</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="pBarcode" class="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none font-mono" placeholder="Scan or type">
+                            <button type="button" onclick="startScanner('input')" class="px-4 bg-gray-800 text-white rounded-xl hover:bg-black transition shadow-lg"><i class="fas fa-qrcode"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-gray-100 pt-5 mt-2">
+                        <p class="text-xs font-bold text-green-600 uppercase tracking-widest mb-4 flex items-center">
+                            <i class="fas fa-sliders-h mr-2"></i> Advanced Settings
+                        </p>
+                        
+                        <div class="space-y-4">
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                <div class="flex justify-between items-center">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-boxes text-blue-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">Wholesale Price</span>
+                                    </div>
+                                    <div class="relative inline-block w-10 mr-2 align-middle select-none">
+                                        <input type="checkbox" id="toggleWholesale" class="toggle-checkbox" onchange="toggleField('fieldWholesale')">
+                                        <label for="toggleWholesale" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-200 cursor-pointer"></label>
+                                    </div>
+                                </div>
+                                <div id="fieldWholesale" class="hidden mt-3 animate-fade-in">
+                                    <input type="number" id="pWholesalePrice" placeholder="Enter Wholesale Price" class="w-full p-2.5 text-sm border border-gray-300 rounded-lg">
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                <div class="flex justify-between items-center">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-exclamation-triangle text-orange-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">Low Stock Alert</span>
+                                    </div>
+                                    <div class="relative inline-block w-10 mr-2">
+                                        <input type="checkbox" id="toggleAlert" class="toggle-checkbox" onchange="toggleField('fieldAlert')">
+                                        <label for="toggleAlert" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-200 cursor-pointer"></label>
+                                    </div>
+                                </div>
+                                <div id="fieldAlert" class="hidden mt-3">
+                                    <input type="number" id="pAlertQty" placeholder="Minimum Qty (Default: 5)" class="w-full p-2.5 text-sm border border-gray-300 rounded-lg">
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                <div class="flex justify-between items-center">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-file-invoice-dollar text-purple-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">VAT / Tax</span>
+                                    </div>
+                                    <div class="relative inline-block w-10 mr-2">
+                                        <input type="checkbox" id="toggleVat" class="toggle-checkbox" onchange="toggleField('fieldVat')">
+                                        <label for="toggleVat" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-200 cursor-pointer"></label>
+                                    </div>
+                                </div>
+                                <div id="fieldVat" class="hidden mt-3">
+                                    <input type="number" id="pVatPercent" placeholder="VAT Percentage (%)" class="w-full p-2.5 text-sm border border-gray-300 rounded-lg">
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                <div class="flex justify-between items-center">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-shield-alt text-teal-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">Warranty</span>
+                                    </div>
+                                    <div class="relative inline-block w-10 mr-2">
+                                        <input type="checkbox" id="toggleWarranty" class="toggle-checkbox" onchange="toggleField('fieldWarranty')">
+                                        <label for="toggleWarranty" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-200 cursor-pointer"></label>
+                                    </div>
+                                </div>
+                                <div id="fieldWarranty" class="hidden mt-3">
+                                    <input type="text" id="pWarrantyInfo" placeholder="e.g. 1 Year Service" class="w-full p-2.5 text-sm border border-gray-300 rounded-lg">
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                                <div class="flex justify-between items-center">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-tags text-red-500"></i>
+                                        <span class="text-sm font-bold text-gray-700">Discount</span>
+                                    </div>
+                                    <div class="relative inline-block w-10 mr-2">
+                                        <input type="checkbox" id="toggleDiscount" class="toggle-checkbox" onchange="toggleField('fieldDiscount')">
+                                        <label for="toggleDiscount" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-200 cursor-pointer"></label>
+                                    </div>
+                                </div>
+                                <div id="fieldDiscount" class="hidden mt-3 flex gap-2">
+                                    <input type="number" id="pDiscountVal" placeholder="Value" class="flex-1 p-2.5 text-sm border border-gray-300 rounded-lg">
+                                    <select id="pDiscountType" class="w-24 p-2.5 text-sm border border-gray-300 rounded-lg bg-white">
+                                        <option value="flat">৳ (Tk)</option>
+                                        <option value="percent">% (Pct)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="saveBtn" class="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white font-bold py-4 rounded-2xl shadow-xl transform active:scale-95 transition text-lg tracking-wide">
+                        Save Product
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="scannerModal" class="fixed inset-0 bg-black bg-opacity-95 hidden z-[100] flex flex-col items-center justify-center p-4">
+        <div class="relative w-full max-w-sm rounded-2xl overflow-hidden border-2 border-green-500 shadow-2xl bg-black">
+            <div id="reader" class="w-full h-80"></div>
+            <div class="absolute inset-0 border-[40px] border-black/50 pointer-events-none"></div>
+            <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-48 h-48 border-2 border-red-500 opacity-50"></div>
+        </div>
+        <button onclick="stopScanner()" class="mt-8 bg-white text-red-600 px-8 py-3 rounded-full font-bold shadow-lg active:scale-95 transition">
+            Close Camera
+        </button>
+    </div>
+
+    <div id="stockModal" class="fixed inset-0 bg-black/70 hidden z-50 flex items-center justify-center px-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-xs p-6 rounded-3xl shadow-2xl text-center modal-enter">
+            <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                <i class="fas fa-layer-group text-xl"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-800">Update Stock</h3>
+            <p id="stockModalProductName" class="text-gray-500 text-sm mb-6 font-medium truncate"></p>
+            <input type="hidden" id="stockUpdateId">
+            
+            <div class="flex items-center justify-center gap-4 mb-6">
+                <button onclick="adjustStock(-1)" class="w-12 h-12 rounded-full bg-red-50 text-red-500 font-bold text-2xl hover:bg-red-100 transition">-</button>
+                <input type="number" id="newStockInput" class="w-24 text-center border-b-2 border-gray-200 text-3xl font-bold text-gray-800 focus:border-green-500 outline-none pb-1 bg-transparent">
+                <button onclick="adjustStock(1)" class="w-12 h-12 rounded-full bg-green-50 text-green-600 font-bold text-2xl hover:bg-green-100 transition">+</button>
+            </div>
+            
+            <div class="flex gap-3">
+                <button onclick="closeModal('stockModal')" class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold hover:bg-gray-200 transition">Cancel</button>
+                <button onclick="confirmStockUpdate()" class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 shadow-lg transition">Update</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getDatabase, ref, push, set, update, onValue, get } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+            authDomain: "stashio-6b332.firebaseapp.com",
+            databaseURL: "https://stashio-6b332-default-rtdb.firebaseio.com",
+            projectId: "stashio-6b332",
+            storageBucket: "stashio-6b332.firebasestorage.app",
+            messagingSenderId: "210525763748",
+            appId: "1:210525763748:web:372466a48071cb53fc4e31"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const IMGBB_API_KEY = "0987dd0d8cae9aa6bbe0b075b4464432";
+
+        let allProducts = [];
+        let html5QrcodeScanner = null;
+        let scanTarget = null;
+        let shopName = "Stashio Shop"; 
+
+        // --- 1. LOAD UNITS (Dynamically) ---
+        onValue(ref(db, 'settings/units'), (snapshot) => {
+            const select = document.getElementById('pUnit');
+            select.innerHTML = ''; // Clear existing
+            
+            if(snapshot.exists()) {
+                const units = snapshot.val();
+                Object.values(units).forEach(u => {
+                    const opt = document.createElement('option');
+                    opt.value = u;
+                    opt.innerText = u;
+                    select.appendChild(opt);
+                });
+            } else {
+                // If no units exist, allow 'pcs' as default but urge user to admin
+                const opt = document.createElement('option');
+                opt.value = 'pcs';
+                opt.innerText = 'pcs (Default)';
+                select.appendChild(opt);
+            }
+        });
+
+        // --- 2. LOAD PRODUCTS ---
+        const productListEl = document.getElementById('productList');
+        const loadingEl = document.getElementById('loading');
+
+        onValue(ref(db, 'product_list'), (snapshot) => {
+            loadingEl.style.display = 'none';
+            productListEl.innerHTML = '';
+            allProducts = [];
+
+            if (snapshot.exists()) {
+                const data = snapshot.val();
+                allProducts = Object.entries(data)
+                    .map(([id, val]) => ({ id, ...val }))
+                    .filter(p => !p.is_deleted) // Filter out deleted
+                    .reverse(); // Show newest first
+                
+                renderProducts(allProducts);
+            } else {
+                productListEl.innerHTML = `
+                <div class="text-center py-20 opacity-60">
+                    <div class="bg-green-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-box-open text-4xl text-green-300"></i>
+                    </div>
+                    <p class="text-gray-500 font-medium">No products found.</p>
+                    <p class="text-xs text-gray-400 mt-1">Tap + to add items</p>
+                </div>`;
+            }
+        });
+
+        function renderProducts(products) {
+            productListEl.innerHTML = '';
+            products.forEach((p) => {
+                const imgUrl = p.image || 'https://via.placeholder.com/150?text=No+Img';
+                const lowStock = p.stock <= (p.alert_qty || 5);
+                const statusColor = lowStock ? 'text-red-500' : 'text-green-600';
+                const statusBg = lowStock ? 'bg-red-50' : 'bg-green-50';
+
+                const html = `
+                <div class="bg-white p-4 rounded-3xl shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07)] border border-gray-50 relative group transition transform hover:-translate-y-1">
+                    <div class="flex gap-4">
+                        <div class="w-20 h-20 rounded-2xl bg-gray-50 overflow-hidden border border-gray-100 shadow-inner flex-shrink-0 relative">
+                            <img src="${imgUrl}" class="w-full h-full object-cover">
+                        </div>
+
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-800 text-lg truncate">${p.name}</h3>
+                            
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                <span class="${statusBg} ${statusColor} px-2.5 py-1 rounded-lg text-xs font-bold flex items-center">
+                                    <i class="fas fa-cubes mr-1"></i> ${p.stock} ${p.unit}
+                                </span>
+                                <span class="bg-blue-50 text-blue-600 px-2.5 py-1 rounded-lg text-xs font-bold">
+                                    Buy: ${p.buy_price}
+                                </span>
+                            </div>
+                            
+                            <div class="mt-2 flex items-center justify-between">
+                                <span class="text-xl font-extrabold text-gray-800">৳${p.sell_price}</span>
+                                ${p.barcode ? `<span class="text-xs text-gray-400 font-mono"><i class="fas fa-barcode"></i> ${p.barcode}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="absolute top-4 right-4 flex flex-col gap-2">
+                         <button onclick="toggleMenu('menu-${p.id}')" class="w-8 h-8 rounded-full bg-gray-100 text-gray-400 hover:bg-gray-200 hover:text-gray-600 flex items-center justify-center transition">
+                            <i class="fas fa-ellipsis-v text-sm"></i>
+                        </button>
+                    </div>
+                    
+                    <div id="menu-${p.id}" class="hidden absolute top-12 right-4 w-40 bg-white rounded-xl shadow-2xl border border-gray-100 z-20 overflow-hidden animate-fade-in-down">
+                        <button onclick="openEditModal('${p.id}')" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-sm flex items-center gap-3 text-gray-700 font-medium">
+                            <i class="fas fa-edit text-blue-500"></i> Edit Full
+                        </button>
+                        <button onclick="openStockModal('${p.id}', '${p.name}', ${p.stock})" class="w-full text-left px-4 py-3 hover:bg-gray-50 text-sm flex items-center gap-3 text-gray-700 font-medium border-t border-gray-50">
+                            <i class="fas fa-layer-group text-green-500"></i> Quick Stock
+                        </button>
+                        <button onclick="softDeleteProduct('${p.id}')" class="w-full text-left px-4 py-3 hover:bg-red-50 text-red-500 text-sm flex items-center gap-3 border-t border-gray-50 font-medium">
+                            <i class="fas fa-trash"></i> Delete
+                        </button>
+                    </div>
+                </div>
+                `;
+                productListEl.insertAdjacentHTML('beforeend', html);
+            });
+        }
+
+        // --- 3. FORM HANDLER (ADD/EDIT) ---
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('saveBtn');
+            const originalText = btn.innerText;
+            btn.innerText = "Processing...";
+            btn.disabled = true;
+
+            const productId = document.getElementById('editProductId').value;
+            
+            // Gather Data
+            const productData = {
+                name: document.getElementById('pName').value,
+                buy_price: Number(document.getElementById('pBuyPrice').value),
+                sell_price: Number(document.getElementById('pSellPrice').value),
+                stock: Number(document.getElementById('pStock').value),
+                unit: document.getElementById('pUnit').value,
+                image: document.getElementById('uploadedImageUrl').value,
+                barcode: document.getElementById('pBarcode').value,
+                
+                // Advanced Toggles
+                is_wholesale: document.getElementById('toggleWholesale').checked,
+                wholesale_price: document.getElementById('toggleWholesale').checked ? Number(document.getElementById('pWholesalePrice').value) : 0,
+
+                has_alert: document.getElementById('toggleAlert').checked,
+                alert_qty: document.getElementById('toggleAlert').checked ? Number(document.getElementById('pAlertQty').value) : 5,
+
+                has_vat: document.getElementById('toggleVat').checked,
+                vat_percent: document.getElementById('toggleVat').checked ? Number(document.getElementById('pVatPercent').value) : 0,
+
+                has_warranty: document.getElementById('toggleWarranty').checked,
+                warranty_info: document.getElementById('toggleWarranty').checked ? document.getElementById('pWarrantyInfo').value : "",
+
+                has_discount: document.getElementById('toggleDiscount').checked,
+                discount_val: document.getElementById('toggleDiscount').checked ? Number(document.getElementById('pDiscountVal').value) : 0,
+                discount_type: document.getElementById('pDiscountType').value
+            };
+
+            try {
+                if (productId) {
+                    await update(ref(db, `product_list/${productId}`), productData);
+                } else {
+                    await push(ref(db, 'product_list'), { ...productData, created_at: Date.now() });
+                }
+                closeModal('productModal');
+            } catch (err) {
+                alert("Error saving: " + err.message);
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        });
+
+        // --- 4. SOFT DELETE (Recycle Bin) ---
+        window.softDeleteProduct = async (id) => {
+            if(!confirm("Move item to Recycle Bin?")) return;
+            
+            const product = allProducts.find(p => p.id === id);
+            
+            // Recycle Bin Object
+            const recycleData = {
+                ...product,
+                is_deleted: true,
+                deleted_at: Date.now(),
+                auto_delete_at: Date.now() + (30 * 24 * 60 * 60 * 1000), // 30 days
+                original_path: `product_list/${id}`,
+                type: 'product'
+            };
+
+            // Atomic Update
+            const updates = {};
+            updates[`product_list/${id}/is_deleted`] = true; // Mark as deleted in main list
+            updates[`recycle_bin/${id}`] = recycleData;      // Add to recycle bin
+
+            try {
+                await update(ref(db), updates);
+            } catch (e) {
+                alert("Delete failed: " + e.message);
+            }
+        };
+
+        // --- 5. IMAGE UPLOAD (ImgBB) ---
+        window.handleImageUpload = async (input) => {
+            const file = input.files[0];
+            if (!file) return;
+
+            document.getElementById('uploadText').innerText = "Uploading...";
+            const formData = new FormData();
+            formData.append("image", file);
+
+            try {
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData });
+                const data = await res.json();
+                
+                if (data.success) {
+                    document.getElementById('uploadedImageUrl').value = data.data.url;
+                    document.getElementById('previewImage').src = data.data.url;
+                    document.getElementById('previewImage').classList.remove('hidden');
+                    document.getElementById('placeholderIcon').classList.add('hidden');
+                    document.getElementById('uploadText').innerText = "Done";
+                    document.getElementById('uploadText').className = "text-xs text-green-500 font-bold mt-1";
+                }
+            } catch (e) {
+                alert("Upload failed. Check internet.");
+                document.getElementById('uploadText').innerText = "Failed";
+            }
+        };
+
+        // --- 6. SCANNER LOGIC (html5-qrcode) ---
+        window.startScanner = (target) => {
+            scanTarget = target;
+            const modal = document.getElementById('scannerModal');
+            modal.classList.remove('hidden');
+
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            
+            // Try back camera
+            html5QrcodeScanner.start(
+                { facingMode: "environment" }, 
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                (decodedText) => {
+                    // Success
+                    const audio = new Audio('https://www.soundjay.com/buttons/beep-01a.mp3');
+                    audio.play();
+                    window.stopScanner();
+
+                    if(scanTarget === 'search') {
+                        const s = document.getElementById('searchInput');
+                        s.value = decodedText;
+                        s.dispatchEvent(new Event('input')); // Trigger search
+                    } else {
+                        document.getElementById('pBarcode').value = decodedText;
+                    }
+                },
+                (err) => { /* Scanning... */ }
+            ).catch(err => {
+                alert("Camera error: " + err);
+                modal.classList.add('hidden');
+            });
+        };
+
+        window.stopScanner = () => {
+            if(html5QrcodeScanner) {
+                html5QrcodeScanner.stop().then(() => {
+                    document.getElementById('scannerModal').classList.add('hidden');
+                    html5QrcodeScanner.clear();
+                });
+            } else {
+                document.getElementById('scannerModal').classList.add('hidden');
+            }
+        };
+
+        // --- 7. PDF GENERATION ---
+        window.downloadPDF = () => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Watermark
+            doc.setTextColor(240, 240, 240);
+            doc.setFontSize(60);
+            doc.text(shopName, 105, 150, { align: 'center', angle: 45 });
+
+            // Header
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(20);
+            doc.text(shopName, 14, 20);
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text("Inventory Report | Generated: " + new Date().toLocaleDateString(), 14, 26);
+
+            // Table
+            const tableData = allProducts.map((p, i) => [
+                i + 1,
+                p.name,
+                p.stock + " " + p.unit,
+                p.buy_price,
+                p.sell_price,
+                (p.stock * p.sell_price).toFixed(0) // Value
+            ]);
+
+            doc.autoTable({
+                head: [['#', 'Item', 'Stock', 'Buy', 'Sell', 'Value']],
+                body: tableData,
+                startY: 35,
+                theme: 'grid',
+                headStyles: { fillColor: [22, 163, 74] },
+                columnStyles: { 5: { halign: 'right' } }
+            });
+
+            // Total Value Footer
+            const totalVal = allProducts.reduce((acc, p) => acc + (p.stock * p.sell_price), 0);
+            let finalY = doc.lastAutoTable.finalY + 10;
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "bold");
+            doc.text(`Total Inventory Value: ${totalVal.toLocaleString()} Tk`, 195, finalY, { align: 'right' });
+
+            doc.save("Inventory.pdf");
+        };
+
+        // --- UI HELPERS ---
+        window.createRipple = (event) => {
+            const button = event.currentTarget;
+            const circle = document.createElement("span");
+            const diameter = Math.max(button.clientWidth, button.clientHeight);
+            const radius = diameter / 2;
+            circle.style.width = circle.style.height = `${diameter}px`;
+            circle.style.left = `${event.clientX - button.getBoundingClientRect().left - radius}px`;
+            circle.style.top = `${event.clientY - button.getBoundingClientRect().top - radius}px`;
+            circle.classList.add("ripple");
+            const ripple = button.getElementsByClassName("ripple")[0];
+            if (ripple) ripple.remove();
+            button.appendChild(circle);
+        };
+
+        window.toggleMenu = (id) => {
+            document.querySelectorAll('[id^="menu-"]').forEach(el => { if(el.id !== id) el.classList.add('hidden'); });
+            document.getElementById(id).classList.toggle('hidden');
+        };
+
+        window.toggleField = (id) => {
+            const el = document.getElementById(id);
+            if(el.classList.contains('hidden')) el.classList.remove('hidden');
+            else el.classList.add('hidden');
+        };
+
+        // Close dropdowns on outside click
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.group') && !e.target.closest('.relative')) {
+                document.querySelectorAll('[id^="menu-"]').forEach(el => el.classList.add('hidden'));
+            }
+        });
+
+        // Search
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allProducts.filter(p => 
+                p.name.toLowerCase().includes(term) || 
+                (p.barcode && p.barcode.includes(term))
+            );
+            renderProducts(filtered);
+        });
+
+        // Open/Close Modals
+        window.openModal = (type) => {
+            if(type === 'add') {
+                document.getElementById('productForm').reset();
+                document.getElementById('editProductId').value = "";
+                document.getElementById('modalTitle').innerText = "Add New Product";
+                // Hide Advanced
+                ['fieldWholesale', 'fieldAlert', 'fieldVat', 'fieldWarranty', 'fieldDiscount'].forEach(id => document.getElementById(id).classList.add('hidden'));
+                document.getElementById('previewImage').classList.add('hidden');
+                document.getElementById('placeholderIcon').classList.remove('hidden');
+                document.getElementById('uploadText').innerText = "Upload";
+                document.getElementById('productModal').classList.remove('hidden');
+            }
+        };
+
+        window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
+
+        // Edit Helper
+        window.openEditModal = (id) => {
+            toggleMenu(`menu-${id}`);
+            const p = allProducts.find(prod => prod.id === id);
+            if (!p) return;
+            
+            document.getElementById('editProductId').value = id;
+            document.getElementById('modalTitle').innerText = "Edit Product";
+            
+            // Fill basics
+            document.getElementById('pName').value = p.name;
+            document.getElementById('pBuyPrice').value = p.buy_price;
+            document.getElementById('pSellPrice').value = p.sell_price;
+            document.getElementById('pStock').value = p.stock;
+            document.getElementById('pUnit').value = p.unit;
+            document.getElementById('pBarcode').value = p.barcode || "";
+            document.getElementById('uploadedImageUrl').value = p.image || "";
+
+            if(p.image) {
+                document.getElementById('previewImage').src = p.image;
+                document.getElementById('previewImage').classList.remove('hidden');
+                document.getElementById('placeholderIcon').classList.add('hidden');
+            }
+
+            // Fill Toggles
+            setToggle('toggleWholesale', 'fieldWholesale', p.is_wholesale, () => document.getElementById('pWholesalePrice').value = p.wholesale_price);
+            setToggle('toggleAlert', 'fieldAlert', p.has_alert, () => document.getElementById('pAlertQty').value = p.alert_qty);
+            setToggle('toggleVat', 'fieldVat', p.has_vat, () => document.getElementById('pVatPercent').value = p.vat_percent);
+            setToggle('toggleWarranty', 'fieldWarranty', p.has_warranty, () => document.getElementById('pWarrantyInfo').value = p.warranty_info);
+            setToggle('toggleDiscount', 'fieldDiscount', p.has_discount, () => {
+                document.getElementById('pDiscountVal').value = p.discount_val;
+                document.getElementById('pDiscountType').value = p.discount_type;
+            });
+
+            document.getElementById('productModal').classList.remove('hidden');
+        };
+
+        function setToggle(chkId, divId, val, callback) {
+            document.getElementById(chkId).checked = !!val;
+            if(val) {
+                document.getElementById(divId).classList.remove('hidden');
+                if(callback) callback();
+            } else {
+                document.getElementById(divId).classList.add('hidden');
+            }
+        }
+
+        // Quick Stock
+        window.openStockModal = (id, name, stock) => {
+            document.getElementById('stockUpdateId').value = id;
+            document.getElementById('stockModalProductName').innerText = name;
+            document.getElementById('newStockInput').value = stock;
+            document.getElementById('stockModal').classList.remove('hidden');
+        };
+
+        window.adjustStock = (amt) => {
+            const inp = document.getElementById('newStockInput');
+            inp.value = Number(inp.value) + amt;
+        };
+
+        window.confirmStockUpdate = async () => {
+            const id = document.getElementById('stockUpdateId').value;
+            const stock = Number(document.getElementById('newStockInput').value);
+            await update(ref(db, `product_list/${id}`), { stock: stock });
+            closeModal('stockModal');
+        };
+
+    </script>
+</body>
+</html>

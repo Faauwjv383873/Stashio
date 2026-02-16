@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stashio Cash Box</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #4F46E5; /* Indigo */
+            --success: #10B981; /* Emerald */
+            --danger: #EF4444; /* Red */
+            --bg: #F3F4F6;
+            --surface: #FFFFFF;
+            --text-main: #1F2937;
+            --text-sub: #6B7280;
+            --radius: 12px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Container for Desktop Centering */
+        .app-container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 16px;
+            min-height: 100vh;
+            padding-bottom: 80px; /* Space for bottom actions if needed */
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        /* Balance Card */
+        .balance-card {
+            background: linear-gradient(135deg, #4F46E5 0%, #3B82F6 100%);
+            color: white;
+            padding: 24px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4);
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .balance-card::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 60%);
+            transform: rotate(45deg);
+        }
+        .lbl { font-size: 0.9rem; opacity: 0.9; margin-bottom: 4px; font-weight: 500; }
+        .val { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.5px; }
+
+        /* Summary Grid */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .sum-box {
+            background: var(--surface);
+            padding: 16px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .sum-title { font-size: 0.85rem; color: var(--text-sub); margin-bottom: 8px; font-weight: 500; }
+        .sum-amt { font-size: 1.25rem; font-weight: 600; }
+        .c-green { color: var(--success); }
+        .c-red { color: var(--danger); }
+
+        /* Action Buttons */
+        .action-btns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .btn-main {
+            border: none;
+            padding: 16px;
+            border-radius: 16px;
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .btn-in { background: var(--success); }
+        .btn-out { background: var(--danger); }
+        .btn-main:active { transform: scale(0.97); }
+
+        /* List Section */
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .section-title { font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin: 0; }
+        .filter-select {
+            padding: 6px 12px;
+            border-radius: 20px;
+            border: 1px solid #E5E7EB;
+            background: white;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            outline: none;
+        }
+
+        /* Transactions List */
+        .tx-list { list-style: none; padding: 0; margin: 0; }
+        .tx-item {
+            background: var(--surface);
+            padding: 16px;
+            border-radius: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: transform 0.2s;
+        }
+        .tx-left { display: flex; align-items: center; gap: 14px; }
+        .icon-box {
+            width: 44px; height: 44px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+        .tx-info h4 { margin: 0 0 4px; font-size: 1rem; font-weight: 600; color: var(--text-main); }
+        .tx-info p { margin: 0; font-size: 0.8rem; color: var(--text-sub); }
+        
+        .tx-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+        .tx-amt { font-size: 1rem; font-weight: 700; }
+        
+        .btn-trash {
+            background: none; border: none;
+            color: #E5E7EB;
+            font-size: 1rem;
+            cursor: pointer;
+            padding: 4px;
+            transition: color 0.3s;
+        }
+        .btn-trash:hover { color: var(--danger); }
+
+        /* Custom Date Box */
+        .date-box {
+            display: none; background: white; padding: 12px; 
+            border-radius: 12px; gap: 8px; margin-bottom: 16px;
+            flex-wrap: wrap; border: 1px solid #E5E7EB;
+        }
+        .date-inp { border: 1px solid #ddd; padding: 8px; border-radius: 6px; flex: 1; }
+        .btn-go { background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 6px; }
+
+        /* Modal */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 1000;
+            align-items: flex-end; /* Mobile Bottom Sheet Style */
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: white; width: 100%; max-width: 600px; margin: 0 auto;
+            border-radius: 24px 24px 0 0; padding: 24px;
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @media (min-width: 600px) {
+            .modal { align-items: center; justify-content: center; }
+            .modal-content { border-radius: 24px; width: 90%; max-width: 400px; }
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .inp-field {
+            width: 100%; padding: 14px; margin-bottom: 16px;
+            border: 2px solid #E5E7EB; border-radius: 12px;
+            font-size: 1rem; outline: none; box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+        .inp-field:focus { border-color: var(--primary); }
+        .modal-actions { display: flex; gap: 12px; margin-top: 8px; }
+        .btn-act { flex: 1; padding: 14px; border: none; border-radius: 12px; font-weight: 600; font-size: 1rem; cursor: pointer; }
+        .btn-cancel { background: #F3F4F6; color: var(--text-main); }
+        .btn-save { background: var(--primary); color: white; }
+
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <div class="header">
+        <a href="home.html" class="back-btn">
+            <i class="fas fa-arrow-left"></i> <span>Home</span>
+        </a>
+        <div class="user-avatar" style="width:32px; height:32px; background:#ddd; border-radius:50%;"></div>
+    </div>
+
+    <div class="balance-card">
+        <div class="lbl">Current Balance</div>
+        <div class="val" id="displayBalance">...</div>
+    </div>
+
+    <div class="summary-grid">
+        <div class="sum-box">
+            <div class="sum-title">Income</div>
+            <div class="sum-amt c-green" id="totalIn">0</div>
+        </div>
+        <div class="sum-box">
+            <div class="sum-title">Expense</div>
+            <div class="sum-amt c-red" id="totalOut">0</div>
+        </div>
+    </div>
+
+    <div class="action-btns">
+        <button class="btn-main btn-in" onclick="openModal('cash_in')">
+            <i class="fas fa-plus"></i> Cash In
+        </button>
+        <button class="btn-main btn-out" onclick="openModal('cash_out')">
+            <i class="fas fa-minus"></i> Cash Out
+        </button>
+    </div>
+
+    <div class="list-header">
+        <h3 class="section-title">Transactions</h3>
+        <select class="filter-select" id="dateFilter" onchange="handleFilterChange()">
+            <option value="today">Today</option>
+            <option value="month">This Month</option>
+            <option value="year">This Year</option>
+            <option value="all">All Time</option>
+            <option value="custom">Custom</option>
+        </select>
+    </div>
+
+    <div class="date-box" id="customDateBox">
+        <input type="date" id="startDate" class="date-inp">
+        <input type="date" id="endDate" class="date-inp">
+        <button class="btn-go" onclick="loadTransactions()">Go</button>
+    </div>
+
+    <ul class="tx-list" id="txList">
+        <li style="text-align:center; padding:30px; color:#999;">Loading...</li>
+    </ul>
+
+</div>
+
+<div class="modal" id="entryModal">
+    <div class="modal-content">
+        <h2 id="modalTitle" style="margin-top:0; margin-bottom:20px;">New Entry</h2>
+        
+        <input type="number" id="inpAmount" class="inp-field" placeholder="Amount (৳)" autofocus>
+        <input type="text" id="inpNote" class="inp-field" placeholder="Note (e.g. Sales)">
+        
+        <div class="modal-actions">
+            <button class="btn-act btn-cancel" onclick="closeModal()">Cancel</button>
+            <button class="btn-act btn-save" onclick="saveData()">Save Record</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { CashService } from './cash_service.js';
+
+    // Shop ID Management
+    const activeShopId = localStorage.getItem('activeShopId') || 'shop_demo_01';
+    let currentType = '';
+
+    // --- 1. Realtime Balance ---
+    CashService.listenToBalance(activeShopId, (balance) => {
+        // Animation for numbers could be added here
+        document.getElementById('displayBalance').innerText = '৳ ' + balance.toLocaleString('en-BD');
+    });
+
+    // --- 2. Load Data ---
+    window.loadTransactions = async function() {
+        const listContainer = document.getElementById('txList');
+        const filter = document.getElementById('dateFilter').value;
+        const startVal = document.getElementById('startDate').value;
+        const endVal = document.getElementById('endDate').value;
+
+        if (filter === 'custom' && (!startVal || !endVal)) return;
+
+        listContainer.innerHTML = '<div style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
+
+        try {
+            const transactions = await CashService.getTransactions(activeShopId, filter, startVal, endVal);
+            renderList(transactions);
+        } catch (error) {
+            console.error(error);
+            listContainer.innerHTML = '<li style="text-align:center; color:red;">Error loading data</li>';
+        }
+    };
+
+    function renderList(transactions) {
+        const listContainer = document.getElementById('txList');
+        listContainer.innerHTML = '';
+        
+        let inTotal = 0, outTotal = 0;
+
+        if (transactions.length === 0) {
+            listContainer.innerHTML = `
+                <div style="text-align:center; padding:40px; color:#aaa;">
+                    <i class="fas fa-receipt" style="font-size:30px; margin-bottom:10px; display:block;"></i>
+                    No transactions found
+                </div>`;
+            updateSummary(0,0);
+            return;
+        }
+
+        transactions.forEach(tx => {
+            if (tx.type === 'cash_in') inTotal += tx.amount;
+            else outTotal += tx.amount;
+
+            const isIn = tx.type === 'cash_in';
+            const colorClass = isIn ? 'text-green-600' : 'text-red-500';
+            const iconBg = isIn ? '#D1FAE5' : '#FEE2E2';
+            const iconColor = isIn ? '#059669' : '#DC2626';
+            const icon = isIn ? 'fa-arrow-down' : 'fa-arrow-up';
+
+            // Safe Stringify for onclick
+            const txDataString = encodeURIComponent(JSON.stringify({
+                type: tx.type, amount: tx.amount, id: tx.id
+            }));
+
+            const li = document.createElement('li');
+            li.className = 'tx-item';
+            li.innerHTML = `
+                <div class="tx-left">
+                    <div class="icon-box" style="background:${iconBg}; color:${iconColor}">
+                        <i class="fas ${icon}"></i>
+                    </div>
+                    <div class="tx-info">
+                        <h4>${tx.source === 'manual' ? (tx.note || 'Manual Entry') : tx.source.toUpperCase()}</h4>
+                        <p>${tx.dateObj.toLocaleDateString()} • ${tx.dateObj.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</p>
+                    </div>
+                </div>
+                <div class="tx-right">
+                    <span class="tx-amt" style="color:${iconColor}">
+                        ${isIn ? '+' : '-'}${tx.amount.toLocaleString()} ৳
+                    </span>
+                    <button class="btn-trash" onclick="initDelete('${txDataString}')">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </div>
+            `;
+            listContainer.appendChild(li);
+        });
+        updateSummary(inTotal, outTotal);
+    }
+
+    function updateSummary(inAmt, outAmt) {
+        document.getElementById('totalIn').innerText = '৳ ' + inAmt.toLocaleString();
+        document.getElementById('totalOut').innerText = '৳ ' + outAmt.toLocaleString();
+    }
+
+    // --- 3. Modal Logic ---
+    window.openModal = (type) => {
+        currentType = type;
+        const title = type === 'cash_in' ? 'Money In' : 'Money Out';
+        document.getElementById('modalTitle').innerText = title;
+        document.getElementById('modalTitle').style.color = type === 'cash_in' ? 'var(--success)' : 'var(--danger)';
+        document.getElementById('entryModal').classList.add('active');
+        setTimeout(() => document.getElementById('inpAmount').focus(), 100);
+    }
+
+    window.closeModal = () => {
+        document.getElementById('entryModal').classList.remove('active');
+        document.getElementById('inpAmount').value = '';
+        document.getElementById('inpNote').value = '';
+    }
+
+    window.saveData = async () => {
+        const amt = document.getElementById('inpAmount').value;
+        const note = document.getElementById('inpNote').value;
+        if (!amt || amt <= 0) { alert("Please enter a valid amount"); return; }
+
+        const btn = document.querySelector('.btn-save');
+        const originalText = btn.innerText;
+        btn.innerText = "Saving...";
+        btn.disabled = true;
+
+        try {
+            await CashService.addTransaction(activeShopId, currentType, 'manual', amt, note);
+            closeModal();
+            loadTransactions(); 
+        } catch (e) {
+            alert("Error: " + e.message);
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    }
+
+    // --- 4. Delete Logic (Soft Delete) ---
+    window.initDelete = async (txDataString) => {
+        const txData = JSON.parse(decodeURIComponent(txDataString));
+        
+        if(confirm("Move this transaction to Recycle Bin? Balance will be adjusted.")) {
+            try {
+                // এখানে পুরো অবজেক্ট পাঠাচ্ছি soft delete এর জন্য
+                await CashService.softDeleteTransaction(activeShopId, txData.id, txData);
+                
+                // UI আপডেট
+                loadTransactions();
+                // অপশনাল: একটি ছোট টোস্ট মেসেজ দেখাতে পারেন
+            } catch (e) {
+                console.error(e);
+                alert("Failed to delete transaction.");
+            }
+        }
+    }
+
+    // Filter Helper
+    window.handleFilterChange = () => {
+        const filter = document.getElementById('dateFilter').value;
+        const customBox = document.getElementById('customDateBox');
+        customBox.style.display = (filter === 'custom') ? 'flex' : 'none';
+        if (filter !== 'custom') loadTransactions();
+    }
+
+    // Initial Load
+    loadTransactions();
+
+</script>
+</body>
+</html>

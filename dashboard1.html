@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stashio Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            background-color: #ffffff; 
+            margin: 0; 
+            padding: 0; 
+            overflow: hidden; 
+        }
+
+        #contentFrame {
+            width: 100%;
+            height: calc(100vh - 60px); 
+            border: none;
+            display: block;
+            transition: height 0.3s; /* স্মুথ ট্রানজিশন */
+        }
+
+        .bottom-nav { 
+            position: fixed; 
+            bottom: 0; 
+            left: 0; 
+            width: 100%; 
+            background: white; 
+            display: flex; 
+            justify-content: space-around; 
+            padding: 10px 0; 
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.05); 
+            z-index: 1000; 
+            border-top: 1px solid #f0f0f0; 
+            height: 60px; 
+            box-sizing: border-box;
+            transition: transform 0.3s ease-in-out; /* মেনু আসা যাওয়ার এনিমেশন */
+        }
+
+        /* মেনু লুকানোর জন্য ক্লাস */
+        .hide-nav {
+            transform: translateY(100%); /* নিচে চলে যাবে */
+        }
+
+        .nav-btn { 
+            background: none; 
+            border: none; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            color: #999; 
+            cursor: pointer; 
+            font-size: 11px; 
+            font-weight: 500; 
+            width: 33%; 
+            transition: 0.2s; 
+        }
+
+        .nav-btn i { 
+            font-size: 20px; 
+            margin-bottom: 5px; 
+            transition: 0.2s; 
+        }
+
+        .nav-btn.active-btn { 
+            color: #28a745; 
+        }
+        .nav-btn.active-btn i { 
+            transform: translateY(-3px); 
+        }
+    </style>
+</head>
+<body>
+
+    <iframe id="contentFrame" src="home.html"></iframe>
+
+    <div class="bottom-nav" id="bottomNavBar">
+        <button class="nav-btn" id="btnReportMain" onclick="loadPage('reports.html', this)">
+            <i class="fas fa-file-invoice"></i>
+            <span id="btnReportText">অল রিপোর্ট</span>
+        </button>
+
+        <button class="nav-btn active-btn" id="btnHomeMain" onclick="loadPage('home.html', this)">
+            <i class="fas fa-home"></i>
+            <span id="btnHomeText">হোম</span>
+        </button>
+
+        <button class="nav-btn" id="btnSettingsMain" onclick="loadPage('settings.html', this)">
+            <i class="fas fa-cog"></i>
+            <span id="btnSettingsText">সেটিংস</span>
+        </button>
+    </div>
+
+<script>
+    // --- ১. ভাষা লোডার ---
+    const appLang = localStorage.getItem('appLanguage') || 'bn';
+
+    const translations = {
+        bn: { btnReport: "অল রিপোর্ট", btnHome: "হোম", btnSettings: "সেটিংস" },
+        en: { btnReport: "All Reports", btnHome: "Home", btnSettings: "Settings" }
+    };
+
+    function applyLanguage() {
+        const t = translations[appLang];
+        document.getElementById('btnReportText').innerText = t.btnReport;
+        document.getElementById('btnHomeText').innerText = t.btnHome;
+        document.getElementById('btnSettingsText').innerText = t.btnSettings;
+    }
+
+    // --- ২. পেজ লোড ফাংশন ---
+    function loadPage(pageName, btnElement) {
+        document.getElementById('contentFrame').src = pageName;
+        
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active-btn'));
+        if(btnElement) {
+            btnElement.classList.add('active-btn');
+        }
+    }
+
+    // --- ৩. মেনু শো/হাইড লজিক (নতুন অংশ) ---
+    
+    // এই পেজগুলো হলো প্রধান পেজ, যেখানে মেনু দেখা যাবে
+    const mainPages = ['home.html', 'reports.html', 'settings.html'];
+    
+    const iframe = document.getElementById('contentFrame');
+    const navBar = document.getElementById('bottomNavBar');
+
+    // আইফ্রেম যখনই লোড হবে (নতুন পেজে গেলে), এই ফাংশন কল হবে
+    iframe.onload = function() {
+        try {
+            // আইফ্রেমের বর্তমান পেজের নাম বের করা
+            const fullPath = iframe.contentWindow.location.pathname;
+            const pageName = fullPath.substring(fullPath.lastIndexOf('/') + 1);
+
+            console.log("Current Page inside iframe:", pageName); // ডিবাগিংয়ের জন্য
+
+            // যদি বর্তমান পেজটি আমাদের mainPages লিস্টে থাকে
+            if (mainPages.includes(pageName)) {
+                // মেনু দেখাও
+                navBar.classList.remove('hide-nav');
+                iframe.style.height = 'calc(100vh - 60px)'; // মেনুর জন্য জায়গা রাখো
+            } else {
+                // মেনু লুকাও (ইনার পেজ)
+                navBar.classList.add('hide-nav');
+                iframe.style.height = '100vh'; // পুরো স্ক্রিন জুড়ে দাও
+            }
+        } catch (error) {
+            console.log("Security restriction or local file handling restriction.");
+        }
+    };
+
+    window.onload = function() {
+        applyLanguage();
+    };
+</script>
+</body>
+</html>

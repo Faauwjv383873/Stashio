@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stashio - Team & Access</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root { 
+            --primary: #28a745; 
+            --primary-dark: #218838;
+            --bg: #f8f9fa;
+            --text: #2c3e50;
+        }
+
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            background-color: var(--bg); 
+            margin: 0; padding: 0; 
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* --- HEADER --- */
+        .header { 
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark)); 
+            padding: 15px 20px; 
+            display: flex; align-items: center; 
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            position: sticky; top: 0; z-index: 100;
+        }
+        .back-btn { 
+            font-size: 22px; cursor: pointer; margin-right: 15px; 
+            width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+            border-radius: 50%; transition: 0.2s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.2); }
+        .header h2 { margin: 0; font-size: 18px; font-weight: 600; flex: 1; }
+        
+        /* --- CONTAINER (Responsive) --- */
+        .container { 
+            max-width: 1000px; /* Wider for Desktop */
+            margin: 0 auto; 
+            padding: 20px 15px; 
+            padding-bottom: 100px; 
+        }
+
+        /* Grid Layout for Desktop */
+        #userList {
+            display: grid;
+            grid-template-columns: 1fr; /* Default Mobile: 1 Column */
+            gap: 15px;
+        }
+        
+        /* Desktop View (Tablet & PC) */
+        @media (min-width: 768px) {
+            #userList { grid-template-columns: repeat(2, 1fr); } /* Desktop: 2 Columns */
+            .header { border-radius: 0 0 15px 15px; }
+        }
+
+        /* --- USER CARD --- */
+        .user-card { 
+            background: white; border-radius: 12px; padding: 15px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05); 
+            display: flex; align-items: center; gap: 15px;
+            border-left: 5px solid transparent; /* Status Border */
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .user-card:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        
+        .border-owner { border-left-color: #2ecc71; }
+        .border-manager { border-left-color: #3498db; }
+        .border-staff { border-left-color: #f1c40f; }
+        .border-custom { border-left-color: #9b59b6; }
+
+        .user-img { 
+            width: 50px; height: 50px; border-radius: 50%; object-fit: cover; 
+            border: 2px solid #f1f2f6; 
+        }
+        .user-info { flex: 1; overflow: hidden; }
+        .user-name { font-weight: 600; font-size: 15px; color: var(--text); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .role-badge { 
+            font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; 
+            display: inline-block; margin-top: 4px; text-transform: uppercase;
+        }
+        .badge-owner { background: #e8f8f5; color: #2ecc71; }
+        .badge-manager { background: #eaf2f8; color: #3498db; }
+        .badge-staff { background: #fef9e7; color: #f1c40f; }
+        .badge-custom { background: #f5eef8; color: #9b59b6; }
+
+        .details-row { font-size: 11px; color: #7f8c8d; margin-top: 4px; display: flex; gap: 10px; }
+
+        /* --- FLOATING BUTTON --- */
+        .fab { 
+            position: fixed; bottom: 30px; right: 30px; 
+            background: var(--primary); color: white; 
+            width: 60px; height: 60px; border-radius: 50%; 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 24px; box-shadow: 0 10px 20px rgba(40,167,69,0.4); 
+            cursor: pointer; z-index: 95; transition: 0.3s;
+        }
+        .fab:hover { transform: scale(1.1); }
+
+        /* --- MODAL (Responsive) --- */
+        .modal { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 1000; 
+        }
+
+        /* Mobile Modal: Bottom Sheet */
+        .modal-content { 
+            position: absolute; bottom: 0; left: 0; right: 0;
+            background: white; border-radius: 20px 20px 0 0; padding: 25px; 
+            max-height: 85vh; overflow-y: auto; 
+            animation: slideUp 0.3s;
+            padding-bottom: 50px;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        /* Desktop Modal: Centered Popup */
+        @media (min-width: 768px) {
+            .modal { display: none; align-items: center; justify-content: center; }
+            .modal-content { 
+                position: relative; bottom: auto;
+                width: 500px; border-radius: 20px; 
+                max-height: 90vh; 
+                animation: fadeIn 0.3s;
+            }
+            @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        }
+
+        /* Form Styling */
+        .input-group { margin-bottom: 15px; }
+        label { font-size: 12px; font-weight: 600; color: #666; display: block; margin-bottom: 5px; }
+        input, select { 
+            width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; 
+            font-size: 14px; background: #fff; box-sizing: border-box;
+        }
+        
+        .upload-area { text-align: center; margin-bottom: 20px; }
+        .preview-img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #eee; }
+
+        /* Permissions */
+        .perm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .perm-check { 
+            display: flex; align-items: center; gap: 8px; 
+            background: #f8f9fa; padding: 8px; border-radius: 6px; 
+            border: 1px solid #eee; font-size: 12px; cursor: pointer; user-select: none;
+        }
+        .perm-check.active { background: #e8f5e9; border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
+        .perm-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+
+        .btn-save { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; margin-top: 20px; }
+        .btn-delete { background: #ffebee; color: #e74c3c; margin-top: 10px; }
+
+        .loader { text-align: center; margin-top: 50px; color: #aaa; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="back-btn" onclick="window.location.href='dashboard1.html'">
+            <i class="fas fa-chevron-left"></i>
+        </div>
+        <h2>User Management</h2>
+    </div>
+
+    <div class="container">
+        <div id="loader" class="loader"><i class="fas fa-spinner fa-spin fa-2x"></i><br>Loading...</div>
+        <div id="userList"></div>
+    </div>
+
+    <div class="fab" onclick="openModal('add')">
+        <i class="fas fa-plus"></i>
+    </div>
+
+    <div id="userModal" class="modal">
+        <div class="modal-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3 style="margin:0; font-size:18px;">Manage Member</h3>
+                <i class="fas fa-times" onclick="closeModal()" style="font-size:20px; cursor:pointer; color:#999;"></i>
+            </div>
+
+            <div class="upload-area">
+                <label for="imgInput" style="cursor:pointer;">
+                    <img id="imgPreview" src="https://via.placeholder.com/150" class="preview-img">
+                    <div style="font-size:12px; color:var(--primary); margin-top:5px;"><i class="fas fa-camera"></i> Change Photo</div>
+                </label>
+                <input type="file" id="imgInput" accept="image/*" style="display:none;" onchange="previewImage(this)">
+            </div>
+
+            <div class="input-group">
+                <label>Mobile Number</label>
+                <input type="number" id="userPhone" placeholder="01XXXXXXXXX">
+            </div>
+            
+            <div class="input-group">
+                <label>Full Name</label>
+                <input type="text" id="userName" placeholder="Name">
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <div class="input-group" style="flex:1;">
+                    <label>Join Date</label>
+                    <input type="date" id="joinDate">
+                </div>
+                <div class="input-group" style="flex:1;">
+                    <label>Role</label>
+                    <select id="userRole" onchange="handleRoleChange()">
+                        <option value="staff">Staff</option>
+                        <option value="manager">Manager</option>
+                        <option value="owner">Owner</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="input-group" id="customTitleBox" style="display:none;">
+                <label>Custom Title Name</label>
+                <input type="text" id="customTitle" placeholder="e.g. Senior Accountant">
+            </div>
+
+            <div style="border-top:1px solid #eee; margin:15px 0;"></div>
+            <label>Permissions Access</label>
+            <div class="perm-grid" id="permList"></div>
+
+            <button class="btn-save" id="saveBtn" onclick="saveUser()">Save Member</button>
+            <button class="btn-save btn-delete" id="deleteBtn" onclick="deleteUser()" style="display:none;">Remove Member</button>
+        </div>
+    </div>
+
+<script>
+    // --- FIREBASE SETUP ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+        authDomain: "stashio-6b332.firebaseapp.com",
+        projectId: "stashio-6b332",
+        storageBucket: "stashio-6b332.firebasestorage.app",
+        messagingSenderId: "210525763748",
+        appId: "1:210525763748:web:372466a48071cb53fc4e31"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const IMGBB_KEY = "0987dd0d8cae9aa6bbe0b075b4464432";
+
+    // --- PAGE LIST ---
+    const ALL_PAGES = [
+        { file: "sell.html", name: "Sale Counter" },
+        { file: "purchase.html", name: "Purchase Entry" },
+        { file: "product_list.html", name: "Product List" },
+        { file: "stock_book.html", name: "Stock History" },
+        { file: "sales_book.html", name: "Sales History" },
+        { file: "due_book.html", name: "Due Book" },
+        { file: "cashbox.html", name: "Cash Box" },
+        { file: "expenses_book.html", name: "Expenses" },
+        { file: "reports.html", name: "Reports" },
+        { file: "settings.html", name: "Settings" },
+        { file: "app_access.html", name: "User Access" }
+    ];
+
+    // --- SESSION ---
+    const shopId = localStorage.getItem('activeShopId');
+    const myPhone = localStorage.getItem('userPhone');
+    let currentShopData = {};
+
+    window.onload = () => {
+        if(!shopId) window.location.href = 'select_shop.html';
+        loadUsers();
+        renderPermissionCheckboxes();
+    };
+
+    // --- RENDER UI ---
+    function renderPermissionCheckboxes() {
+        const container = document.getElementById('permList');
+        container.innerHTML = ALL_PAGES.map(p => `
+            <div class="perm-check" id="div_${p.file}" onclick="toggleCheck('${p.file}')">
+                <input type="checkbox" id="perm_${p.file}" value="${p.file}" style="pointer-events:none;">
+                <span>${p.name}</span>
+            </div>
+        `).join('');
+    }
+
+    function toggleCheck(file) {
+        const role = document.getElementById('userRole').value;
+        if(role !== 'custom') return; // Only allow edit if Custom Role
+        
+        const cb = document.getElementById(`perm_${file}`);
+        cb.checked = !cb.checked;
+        updateCheckStyle(file);
+    }
+
+    function updateCheckStyle(file) {
+        const cb = document.getElementById(`perm_${file}`);
+        const div = document.getElementById(`div_${file}`);
+        if(cb.checked) div.classList.add('active');
+        else div.classList.remove('active');
+    }
+
+    function loadUsers() {
+        const loader = document.getElementById('loader');
+        const listDiv = document.getElementById('userList');
+        
+        db.collection("shops").doc(shopId).onSnapshot(doc => {
+            loader.style.display = 'none';
+            if (doc.exists) {
+                currentShopData = doc.data();
+                const members = currentShopData.members || [];
+                const staffInfo = currentShopData.staff_info || {};
+                listDiv.innerHTML = "";
+
+                if(members.length === 0) listDiv.innerHTML = "<p style='text-align:center;'>No members found.</p>";
+
+                members.forEach(phone => {
+                    const info = staffInfo[phone] || {};
+                    const roleKey = currentShopData.roles ? currentShopData.roles[phone] : 'staff';
+                    
+                    let displayRole = roleKey;
+                    if(roleKey === 'custom' && info.customTitle) displayRole = info.customTitle;
+
+                    const imgUrl = info.image || 'https://via.placeholder.com/150';
+                    const name = info.name || "Unknown";
+                    const joinDate = info.joinDate || "N/A";
+                    
+                    const borderClass = `border-${roleKey}`;
+                    const badgeClass = `badge-${roleKey}`;
+                    const canEdit = (currentShopData.roles[myPhone] === 'owner' || myPhone === phone);
+
+                    const card = `
+                        <div class="user-card ${borderClass}" onclick="${canEdit ? `openModal('edit', '${phone}')` : ''}">
+                            <img src="${imgUrl}" class="user-img">
+                            <div class="user-info">
+                                <h3 class="user-name">${name} ${myPhone === phone ? '(You)' : ''}</h3>
+                                <span class="role-badge ${badgeClass}">${displayRole}</span>
+                                <div class="details-row">
+                                    <span><i class="fas fa-phone-alt"></i> ${phone}</span>
+                                    <span><i class="fas fa-clock"></i> ${joinDate}</span>
+                                </div>
+                            </div>
+                            ${canEdit ? '<i class="fas fa-pen" style="color:#ccc;"></i>' : ''}
+                        </div>
+                    `;
+                    listDiv.innerHTML += card;
+                });
+            }
+        });
+    }
+
+    // --- MODAL FUNCTIONS ---
+    function openModal(mode, phone = '') {
+        // Desktop support: Flex makes it centered
+        const modal = document.getElementById('userModal');
+        modal.style.display = (window.innerWidth >= 768) ? "flex" : "block"; 
+        
+        const phoneInput = document.getElementById('userPhone');
+        phoneInput.value = "";
+        phoneInput.disabled = false;
+        
+        document.getElementById('userName').value = "";
+        document.getElementById('joinDate').value = new Date().toISOString().split('T')[0];
+        document.getElementById('imgInput').value = "";
+        document.getElementById('imgPreview').src = "https://via.placeholder.com/150";
+        document.getElementById('userRole').value = "staff";
+        document.getElementById('saveBtn').innerText = "Add Member";
+        document.getElementById('deleteBtn').style.display = 'none';
+
+        if (mode === 'edit') {
+            const info = currentShopData.staff_info[phone] || {};
+            const role = currentShopData.roles[phone] || 'staff';
+            const perms = currentShopData.permissions ? currentShopData.permissions[phone] : {};
+
+            phoneInput.value = phone;
+            phoneInput.disabled = true;
+            document.getElementById('userName').value = info.name || "";
+            document.getElementById('joinDate').value = info.joinDate || "";
+            document.getElementById('imgPreview').src = info.image || "https://via.placeholder.com/150";
+            document.getElementById('userRole').value = role;
+            document.getElementById('saveBtn').innerText = "Update Member";
+            
+            if(role === 'custom') {
+                document.getElementById('customTitle').value = info.customTitle || "";
+                ALL_PAGES.forEach(p => {
+                    const cb = document.getElementById(`perm_${p.file}`);
+                    cb.checked = (perms[p.file] === true);
+                    updateCheckStyle(p.file);
+                });
+            } else {
+                handleRoleChange();
+            }
+            
+            // Delete button logic
+            if(currentShopData.roles[myPhone] === 'owner' && myPhone !== phone) {
+                document.getElementById('deleteBtn').style.display = 'block';
+            }
+        } else {
+            handleRoleChange();
+        }
+        
+        handleRoleChange(); 
+    }
+
+    function closeModal() { document.getElementById('userModal').style.display = "none"; }
+
+    function handleRoleChange() {
+        const role = document.getElementById('userRole').value;
+        const customBox = document.getElementById('customTitleBox');
+        const checkboxes = document.querySelectorAll('.perm-grid input');
+
+        if (role === 'custom') {
+            customBox.style.display = 'block';
+            checkboxes.forEach(cb => {
+                cb.style.pointerEvents = "auto";
+                cb.parentElement.parentElement.style.opacity = "1";
+            });
+        } else {
+            customBox.style.display = 'none';
+            checkboxes.forEach(cb => {
+                cb.style.pointerEvents = "none";
+                const file = cb.value;
+                let isChecked = false;
+                
+                if (role === 'owner') isChecked = true;
+                else if (role === 'manager') isChecked = !['settings.html', 'app_access.html'].includes(file);
+                else if (role === 'staff') isChecked = ['sell.html', 'purchase.html', 'product_list.html'].includes(file);
+                
+                cb.checked = isChecked;
+                updateCheckStyle(file);
+                cb.parentElement.parentElement.style.opacity = "0.7"; // Dim the area
+            });
+        }
+    }
+
+    function previewImage(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) { document.getElementById('imgPreview').src = e.target.result; }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    async function saveUser() {
+        const btn = document.getElementById('saveBtn');
+        const phone = document.getElementById('userPhone').value;
+        const name = document.getElementById('userName').value;
+        const role = document.getElementById('userRole').value;
+        const joinDate = document.getElementById('joinDate').value;
+        const fileInput = document.getElementById('imgInput');
+
+        if (!phone || !name || phone.length < 11) return alert("Please enter valid Phone and Name.");
+
+        btn.innerText = "Saving...";
+        btn.disabled = true;
+
+        try {
+            // Check Registration
+            const userDoc = await db.collection("users").doc(phone).get();
+            if (!userDoc.exists) {
+                const proceed = confirm(`⚠️ Warning\n\nMobile: ${phone} is not registered in Stashio.\n\nDo you want to add them anyway?`);
+                if (!proceed) {
+                    btn.disabled = false;
+                    btn.innerText = "Save Member";
+                    return;
+                }
+            }
+
+            // Image Upload
+            let imageUrl = document.getElementById('imgPreview').src;
+            if (fileInput.files[0]) {
+                const formData = new FormData();
+                formData.append("image", fileInput.files[0]);
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, { method: "POST", body: formData });
+                const data = await res.json();
+                if(data.data) imageUrl = data.data.url;
+            }
+
+            // Permissions
+            let perms = {};
+            ALL_PAGES.forEach(p => {
+                if(document.getElementById(`perm_${p.file}`).checked) perms[p.file] = true;
+            });
+
+            const staffData = {
+                name: name,
+                joinDate: joinDate,
+                image: imageUrl,
+                customTitle: (role === 'custom') ? document.getElementById('customTitle').value : ""
+            };
+
+            const updateData = {
+                members: firebase.firestore.FieldValue.arrayUnion(phone)
+            };
+            updateData[`roles.${phone}`] = role;
+            updateData[`permissions.${phone}`] = perms;
+            updateData[`staff_info.${phone}`] = staffData;
+
+            await db.collection("shops").doc(shopId).update(updateData);
+            closeModal();
+            
+        } catch (err) {
+            console.error(err);
+            alert("Error: " + err.message);
+        } finally {
+            btn.innerText = "Save Member";
+            btn.disabled = false;
+        }
+    }
+
+    async function deleteUser() {
+        const phone = document.getElementById('userPhone').value;
+        if (!confirm("Are you sure you want to REMOVE this user?")) return;
+
+        const updateData = {
+            members: firebase.firestore.FieldValue.arrayRemove(phone)
+        };
+        updateData[`roles.${phone}`] = firebase.firestore.FieldValue.delete();
+        updateData[`permissions.${phone}`] = firebase.firestore.FieldValue.delete();
+        updateData[`staff_info.${phone}`] = firebase.firestore.FieldValue.delete();
+
+        await db.collection("shops").doc(shopId).update(updateData);
+        closeModal();
+    }
+</script>
+
+</body>
+</html>

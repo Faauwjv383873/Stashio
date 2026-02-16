@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stashio - Select Shop</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; margin: 0; padding: 0; user-select: none; }
+        
+        /* Top Bar Design */
+        .top-bar { 
+            background: linear-gradient(135deg, #28a745, #218838); 
+            color: white; padding: 25px 20px; 
+            border-bottom-left-radius: 25px; border-bottom-right-radius: 25px;
+            box-shadow: 0 4px 20px rgba(40, 167, 69, 0.2);
+            text-align: center;
+        }
+
+        .welcome-text {
+            font-size: 22px; font-weight: 700; margin: 0;
+            color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .sub-text { font-size: 13px; color: #e8f5e9; margin-top: 5px; opacity: 0.9; }
+
+        /* Container */
+        .container { max-width: 600px; margin: -30px auto 20px; padding: 0 20px; position: relative; z-index: 10; }
+
+        /* Create Shop Button Card */
+        .add-shop-card { 
+            background: white; border: 2px dashed #28a745; border-radius: 16px; 
+            padding: 20px; text-align: center; cursor: pointer; margin-bottom: 25px;
+            transition: all 0.3s ease; color: #28a745; box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        .add-shop-card:active { transform: scale(0.98); background: #f0fff4; }
+        .add-shop-card h3 { margin: 10px 0 5px; font-size: 16px; }
+
+        /* Shop Grid */
+        .shop-list { display: grid; gap: 20px; padding-bottom: 50px; }
+        
+        /* Shop Card Design */
+        .shop-card { 
+            background: white; border-radius: 16px; overflow: hidden; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08); transition: 0.3s; position: relative;
+            display: flex; flex-direction: column;
+        }
+        .shop-img { width: 100%; height: 130px; object-fit: cover; background: #eee; }
+        
+        /* Role Badge */
+        .role-badge {
+            position: absolute; top: 10px; right: 10px;
+            padding: 4px 12px; border-radius: 20px;
+            font-size: 11px; font-weight: bold; color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .role-owner { background: #2ecc71; } /* Green for Owner */
+        .role-staff { background: #ff9800; } /* Orange for Staff */
+
+        .shop-details { padding: 15px; }
+        .shop-name { font-size: 18px; font-weight: 700; color: #333; margin: 0 0 5px; }
+        .shop-address { font-size: 12px; color: #777; display: flex; align-items: center; gap: 5px; margin-bottom: 15px; }
+        
+        .action-row { display: flex; gap: 10px; margin-top: auto; }
+        
+        .btn-enter { 
+            flex: 1; padding: 10px; background: #28a745; color: white; border: none; 
+            border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-enter:hover { background: #218838; }
+
+        .btn-settings {
+            width: 40px; background: #f1f3f4; color: #555; border: none;
+            border-radius: 8px; cursor: pointer; font-size: 16px;
+        }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: flex-end; }
+        .modal-content { 
+            background: white; width: 100%; max-width: 500px; 
+            border-top-left-radius: 25px; border-top-right-radius: 25px;
+            padding: 25px; box-sizing: border-box; animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        input, textarea { width: 100%; padding: 14px; margin: 8px 0; border: 1px solid #ddd; border-radius: 12px; box-sizing: border-box; font-size: 15px; background: #fafafa; }
+        input:focus, textarea:focus { border-color: #28a745; outline: none; background: #fff; }
+
+        .loader { text-align: center; margin-top: 50px; display: none; color: #28a745; }
+        .empty-state { text-align: center; color: #999; margin-top: 30px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <h2 id="welcomeName" class="welcome-text">Stashio</h2>
+        <p class="sub-text">Select your workspace</p>
+    </div>
+
+    <div class="container">
+        <div class="add-shop-card" onclick="openModal('create')">
+            <i class="fas fa-plus-circle" style="font-size: 28px;"></i>
+            <h3>Create New Shop</h3>
+            <p style="font-size: 12px; margin:0; opacity: 0.7;">Start a new business journey</p>
+        </div>
+
+        <div id="loader" class="loader">
+            <i class="fas fa-circle-notch fa-spin fa-2x"></i>
+            <p>Loading your shops...</p>
+        </div>
+
+        <div id="shopList" class="shop-list"></div>
+        <div id="emptyMsg" class="empty-state" style="display:none;">
+            No shops found. Create one or ask to be added!
+        </div>
+    </div>
+
+    <div id="shopModal" class="modal">
+        <div class="modal-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h3 id="modalTitle" style="margin:0;">New Shop</h3>
+                <span onclick="closeModal()" style="font-size:24px; cursor:pointer; color:#999;">&times;</span>
+            </div>
+            
+            <input type="text" id="shopName" placeholder="Shop Name (e.g. Bhai Bhai Store)">
+            <input type="text" id="shopAddress" placeholder="Location">
+            <textarea id="shopDesc" rows="2" placeholder="Short Description (Optional)"></textarea>
+            
+            <input type="hidden" id="editShopId">
+            
+            <button id="modalActionBtn" class="btn-enter" style="width:100%; margin-top:15px;" onclick="saveShop()">
+                Create Shop
+            </button>
+            <p id="modalStatus" style="text-align: center; font-size: 12px; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+<script>
+    // --- FIREBASE CONFIG ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+        authDomain: "stashio-6b332.firebaseapp.com",
+        projectId: "stashio-6b332",
+        storageBucket: "stashio-6b332.firebasestorage.app",
+        messagingSenderId: "210525763748",
+        appId: "1:210525763748:web:372466a48071cb53fc4e31"
+    };
+
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // --- USER SESSION ---
+    let userPhone = sessionStorage.getItem('tempUserPhone');
+    let userName = sessionStorage.getItem('tempUserName');
+
+    window.onload = function() {
+        if (!userPhone) {
+            window.location.href = "index.html"; // লগইন না থাকলে ফেরত পাঠাবে
+            return;
+        }
+        document.getElementById('welcomeName').innerText = "Hi, " + (userName || "User");
+        
+        // Load Shops with Realtime Listener
+        listenToShops();
+    };
+
+    // --- REALTIME SHOP LISTENER (MAIN LOGIC) ---
+    function listenToShops() {
+        const listDiv = document.getElementById('shopList');
+        const loader = document.getElementById('loader');
+        const emptyMsg = document.getElementById('emptyMsg');
+        
+        loader.style.display = "block";
+        listDiv.innerHTML = "";
+
+        // এই কুয়েরি চেক করবে 'members' অ্যারেতে আপনার ফোন নম্বর আছে কিনা
+        db.collection("shops")
+          .where("members", "array-contains", userPhone)
+          .onSnapshot((snapshot) => {
+              loader.style.display = "none";
+              listDiv.innerHTML = ""; // আগের লিস্ট ক্লিয়ার করে নতুন ডাটা বসাবে
+              
+              if (snapshot.empty) {
+                  emptyMsg.style.display = "block";
+                  return;
+              } else {
+                  emptyMsg.style.display = "none";
+              }
+
+              snapshot.forEach((doc) => {
+                  const shop = doc.data();
+                  const shopId = doc.id;
+                  
+                  // চেক করবে আপনি Owner নাকি Staff
+                  // মনে করি roles ফিল্ডটি এমন: { "017XX": "owner", "018XX": "manager" }
+                  let myRole = "staff"; // ডিফল্ট
+                  if (shop.roles && shop.roles[userPhone]) {
+                      myRole = shop.roles[userPhone];
+                  }
+
+                  // Badge Color & Text
+                  const badgeClass = (myRole === 'owner') ? 'role-owner' : 'role-staff';
+                  const badgeText = myRole.toUpperCase();
+
+                  const cardHTML = `
+                    <div class="shop-card">
+                        <span class="role-badge ${badgeClass}">${badgeText}</span>
+                        <img src="${shop.image || 'https://via.placeholder.com/400x200/28a745/ffffff?text=' + encodeURIComponent(shop.name)}" class="shop-img">
+                        
+                        <div class="shop-details">
+                            <h3 class="shop-name">${shop.name}</h3>
+                            <div class="shop-address"><i class="fas fa-map-marker-alt"></i> ${shop.address || 'Address not set'}</div>
+                            
+                            <div class="action-row">
+                                <button class="btn-enter" onclick="enterShop('${shopId}', '${shop.name}', '${myRole}')">
+                                    Enter Shop <i class="fas fa-arrow-right"></i>
+                                </button>
+                                ${myRole === 'owner' ? `<button class="btn-settings" onclick="openModal('edit', '${shopId}')"><i class="fas fa-cog"></i></button>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                  `;
+                  listDiv.innerHTML += cardHTML;
+              });
+          }, (error) => {
+              console.error("Error getting shops:", error);
+              loader.innerHTML = "<p style='color:red'>Failed to load shops.</p>";
+          });
+    }
+
+    // --- ENTER SHOP ---
+    function enterShop(id, name, role) {
+        // সব তথ্য লোকাল স্টোরেজে সেভ করে ড্যাশবোর্ডে নিয়ে যাবে
+        localStorage.setItem('userPhone', userPhone);
+        localStorage.setItem('userName', userName);
+        localStorage.setItem('activeShopId', id);
+        localStorage.setItem('activeShopName', name);
+        localStorage.setItem('activeShopRole', role); // রোলটাও সেভ করলাম যাতে ড্যাশবোর্ডে পারমিশন কন্ট্রোল করা যায়
+        
+        window.location.href = "dashboard1.html";
+    }
+
+    // --- MODAL LOGIC ---
+    function openModal(mode, shopId = null) {
+        const modal = document.getElementById('shopModal');
+        const title = document.getElementById('modalTitle');
+        const btn = document.getElementById('modalActionBtn');
+        const editInput = document.getElementById('editShopId');
+        const status = document.getElementById('modalStatus');
+
+        // Reset Inputs
+        document.getElementById('shopName').value = "";
+        document.getElementById('shopAddress').value = "";
+        document.getElementById('shopDesc').value = "";
+        status.innerText = "";
+
+        if (mode === 'create') {
+            title.innerText = "Create New Shop";
+            btn.innerText = "Create Shop";
+            btn.onclick = saveShop;
+            editInput.value = "";
+        } else if (mode === 'edit') {
+            title.innerText = "Edit Shop Settings";
+            btn.innerText = "Update Info";
+            btn.onclick = updateShop;
+            editInput.value = shopId;
+            fetchShopData(shopId);
+        }
+        modal.style.display = "flex";
+    }
+
+    function closeModal() { document.getElementById('shopModal').style.display = "none"; }
+
+    // --- DATABASE ACTIONS ---
+    function saveShop() {
+        const name = document.getElementById('shopName').value;
+        const address = document.getElementById('shopAddress').value;
+        const desc = document.getElementById('shopDesc').value;
+        const status = document.getElementById('modalStatus');
+
+        if (!name || !address) { status.innerText = "Name & Address required!"; status.style.color = "red"; return; }
+
+        status.innerText = "Creating...";
+        
+        const shopData = {
+            name: name,
+            address: address,
+            description: desc,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            createdBy: userPhone,
+            image: "", // আপাতত খালি, পরে ইমেজ আপলোড অ্যাড করা যাবে
+            members: [userPhone], // *গুরুত্বপূর্ণ*: মেম্বার লিস্টে নিজেকে অ্যাড করা
+            roles: { [userPhone]: "owner" } // *গুরুত্বপূর্ণ*: নিজেকে ওনার হিসেবে সেট করা
+        };
+
+        db.collection("shops").add(shopData).then(() => {
+            status.innerText = "Success!";
+            status.style.color = "green";
+            setTimeout(closeModal, 1000);
+        }).catch(err => {
+            status.innerText = "Error: " + err.message;
+        });
+    }
+
+    function fetchShopData(id) {
+        db.collection("shops").doc(id).get().then(doc => {
+            if(doc.exists) {
+                const d = doc.data();
+                document.getElementById('shopName').value = d.name;
+                document.getElementById('shopAddress').value = d.address;
+                document.getElementById('shopDesc').value = d.description || "";
+            }
+        });
+    }
+
+    function updateShop() {
+        const id = document.getElementById('editShopId').value;
+        const name = document.getElementById('shopName').value;
+        const address = document.getElementById('shopAddress').value;
+        const desc = document.getElementById('shopDesc').value;
+        
+        db.collection("shops").doc(id).update({
+            name: name, address: address, description: desc
+        }).then(() => {
+            closeModal();
+        });
+    }
+
+    // Close modal if clicked outside
+    window.onclick = function(event) {
+        if (event.target == document.getElementById('shopModal')) closeModal();
+    }
+</script>
+
+</body>
+</html>

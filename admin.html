@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unit Manager - Stashio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-green-50 min-h-screen p-4">
+
+    <div class="max-w-md mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="bg-green-600 p-4 flex items-center justify-between">
+            <h2 class="text-white font-bold text-lg">Unit Settings</h2>
+            <a href="product_list.html" class="text-white hover:text-green-200"><i class="fas fa-times text-xl"></i></a>
+        </div>
+
+        <div class="p-6">
+            <div class="flex gap-2 mb-6">
+                <input type="text" id="newUnit" placeholder="Enter Unit (e.g. Box, Dozen)" class="flex-1 border-2 border-green-100 rounded-lg px-4 py-2 focus:outline-none focus:border-green-500 transition">
+                <button onclick="addUnit()" class="bg-green-600 hover:bg-green-700 text-white px-4 rounded-lg font-bold shadow-md transition transform active:scale-95">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+
+            <h3 class="text-gray-500 text-sm font-semibold mb-3 uppercase tracking-wider">Active Units</h3>
+            <ul id="unitList" class="space-y-2">
+                </ul>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getDatabase, ref, set, push, onValue, remove } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+            authDomain: "stashio-6b332.firebaseapp.com",
+            databaseURL: "https://stashio-6b332-default-rtdb.firebaseio.com",
+            projectId: "stashio-6b332",
+            storageBucket: "stashio-6b332.firebasestorage.app",
+            messagingSenderId: "210525763748",
+            appId: "1:210525763748:web:372466a48071cb53fc4e31"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Load Units
+        const unitListEl = document.getElementById('unitList');
+        onValue(ref(db, 'settings/units'), (snapshot) => {
+            unitListEl.innerHTML = '';
+            if(snapshot.exists()) {
+                const units = snapshot.val();
+                Object.entries(units).forEach(([key, val]) => {
+                    const li = `
+                    <li class="flex justify-between items-center bg-gray-50 p-3 rounded-lg border border-gray-100">
+                        <span class="font-medium text-gray-700">${val}</span>
+                        <button onclick="deleteUnit('${key}')" class="text-red-400 hover:text-red-600">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </li>`;
+                    unitListEl.insertAdjacentHTML('beforeend', li);
+                });
+            } else {
+                unitListEl.innerHTML = '<p class="text-center text-gray-400 text-sm">No units found.</p>';
+            }
+        });
+
+        // Add Unit
+        window.addUnit = () => {
+            const val = document.getElementById('newUnit').value.trim();
+            if(!val) return;
+            push(ref(db, 'settings/units'), val);
+            document.getElementById('newUnit').value = '';
+        }
+
+        // Delete Unit
+        window.deleteUnit = (key) => {
+            if(confirm("Remove this unit?")) {
+                remove(ref(db, `settings/units/${key}`));
+            }
+        }
+    </script>
+</body>
+</html>

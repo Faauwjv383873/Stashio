@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stashio - Login</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #e8f5e9; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; position: relative; }
+        
+        .card { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); width: 100%; max-width: 360px; text-align: center; border-top: 5px solid #28a745; }
+        
+        h2 { color: #2c3e50; margin-bottom: 5px; font-weight: 700; }
+        p { color: #7f8c8d; font-size: 14px; margin-bottom: 25px; }
+        
+        input { width: 100%; padding: 14px; margin: 8px 0; border: 1px solid #e0e0e0; border-radius: 10px; box-sizing: border-box; font-size: 16px; outline: none; transition: 0.3s; background: #fafafa; }
+        input:focus { border-color: #28a745; background: white; box-shadow: 0 0 0 4px rgba(40, 167, 69, 0.1); }
+        
+        button { width: 100%; padding: 14px; background: #28a745; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 15px; transition: 0.3s; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3); }
+        button:hover { background: #218838; transform: translateY(-2px); }
+        button:disabled { background: #95a5a6; cursor: not-allowed; box-shadow: none; }
+        
+        .link { color: #28a745; cursor: pointer; font-size: 14px; margin-top: 20px; display: inline-block; text-decoration: none; font-weight: 500; }
+        .link:hover { text-decoration: underline; }
+        
+        .hidden { display: none; }
+        .error { color: #e74c3c; font-size: 13px; margin-top: 10px; font-weight: bold; }
+        .success { color: #27ae60; font-size: 13px; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="view-login" class="card">
+        <h2>Welcome Back!</h2>
+        <p>Enter your Mobile Number & PIN</p>
+        
+        <input type="number" id="loginPhone" placeholder="Mobile Number" maxlength="11">
+        <input type="password" id="loginPin" placeholder="6-Digit PIN" maxlength="6">
+        
+        <button onclick="handleLogin()" id="btnLoginBtn">LOGIN</button>
+        
+        <div style="display: flex; justify-content: space-between;">
+            <span class="link" onclick="showRegister()">Create Account</span>
+            <span class="link" style="color: #e67e22;" onclick="showForgotPin()">Forgot PIN?</span>
+        </div>
+        <div id="loginMsg"></div>
+    </div>
+
+    <div id="view-register" class="card hidden">
+        <h2>Create Account</h2>
+        <p>Enter details for verification</p>
+        
+        <input type="text" id="regName" placeholder="Your Name">
+        <input type="number" id="regPhone" placeholder="Mobile Number">
+        <input type="email" id="regEmail" placeholder="Email (For OTP)">
+        
+        <button id="btnSendOtp" onclick="sendOtpViaGoogle('register')">SEND OTP</button>
+        
+        <span class="link" onclick="showLogin()">Back to Login</span>
+        <div id="regMsg"></div>
+    </div>
+
+    <div id="view-otp" class="card hidden">
+        <h2>Verify Code</h2>
+        <p>Check your email: <span id="otpEmailShow" style="font-weight:bold;"></span></p>
+        
+        <input type="number" id="inputOtp" placeholder="Enter OTP Code">
+        <button onclick="verifyOtp()">VERIFY</button>
+        <div id="otpMsg"></div>
+    </div>
+
+    <div id="view-pin" class="card hidden">
+        <h2>Set PIN</h2>
+        <p>Secure your account</p>
+        <input type="password" id="newPin" placeholder="New PIN" maxlength="6">
+        <input type="password" id="confirmPin" placeholder="Confirm PIN">
+        <button onclick="savePin()">SAVE PIN</button>
+        <div id="pinMsg"></div>
+    </div>
+
+    <div id="view-forgot" class="card hidden">
+        <h2>Reset PIN</h2>
+        <p>Enter your registered mobile number</p>
+        <input type="number" id="forgotPhone" placeholder="Mobile Number">
+        <button id="btnResetOtp" onclick="checkPhoneAndSendOtp()">SEND CODE</button>
+        <span class="link" onclick="showLogin()">Cancel</span>
+        <div id="forgotMsg"></div>
+    </div>
+
+<script>
+    // --- CONFIGURATION ---
+    const scriptURL = "https://script.google.com/macros/s/AKfycbwoC5HV-g8E5W3LY4tw4I63OUtIIK5e7kEDMW5Dk8XTn9BmBFyLR6sOGCd1JHo9HdLx/exec";
+    
+    const firebaseConfig = {
+        apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+        authDomain: "stashio-6b332.firebaseapp.com",
+        projectId: "stashio-6b332",
+        storageBucket: "stashio-6b332.firebasestorage.app",
+        messagingSenderId: "210525763748",
+        appId: "1:210525763748:web:372466a48071cb53fc4e31"
+    };
+
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // Variables
+    let generatedOtp = 0;
+    let tempUser = {};
+    let currentFlow = "";
+
+    // Check Login Status on Load
+    window.onload = function() {
+        if (localStorage.getItem('activeShopId')) {
+            window.location.href = "dashboard1.html";
+        }
+    };
+
+    // --- NAVIGATION ---
+    function showLogin() { hideAll(); document.getElementById('view-login').classList.remove('hidden'); }
+    function showRegister() { hideAll(); document.getElementById('view-register').classList.remove('hidden'); }
+    function showForgotPin() { hideAll(); document.getElementById('view-forgot').classList.remove('hidden'); }
+    function hideAll() { 
+        document.querySelectorAll('.card').forEach(el => el.classList.add('hidden')); 
+        document.querySelectorAll('div[id$="Msg"]').forEach(el => el.innerText = "");
+    }
+
+    // --- OTP SYSTEM ---
+    function sendOtpViaGoogle(flow, emailParam = null) {
+        currentFlow = flow;
+        let name = "", phone = "", email = "";
+        let btn, msg;
+
+        if (flow === 'register') {
+            name = document.getElementById('regName').value;
+            phone = document.getElementById('regPhone').value;
+            email = document.getElementById('regEmail').value;
+            btn = document.getElementById('btnSendOtp');
+            msg = document.getElementById('regMsg');
+            
+            if (!name || !phone || !email) {
+                msg.innerText = "Please fill all fields!";
+                msg.className = "error"; return;
+            }
+            tempUser = { name, phone, email };
+
+        } else if (flow === 'reset') {
+            email = emailParam;
+            btn = document.getElementById('btnResetOtp');
+            msg = document.getElementById('forgotMsg');
+        }
+
+        btn.disabled = true;
+        btn.innerText = "Processing...";
+        
+        generatedOtp = Math.floor(1000 + Math.random() * 9000);
+        
+        fetch(scriptURL, {
+            method: 'POST', mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, otp: generatedOtp, name: name || "User" })
+        }).then(() => {
+            hideAll();
+            document.getElementById('view-otp').classList.remove('hidden');
+            document.getElementById('otpEmailShow').innerText = email;
+            btn.disabled = false;
+            btn.innerText = "SEND OTP";
+        }).catch(err => {
+            msg.innerText = "Network Error!";
+            btn.disabled = false;
+        });
+    }
+
+    // Forgot Pin Check
+    function checkPhoneAndSendOtp() {
+        const phone = document.getElementById('forgotPhone').value;
+        const msg = document.getElementById('forgotMsg');
+
+        if (!phone) { msg.innerText = "Enter mobile number!"; msg.className = "error"; return; }
+        
+        msg.innerText = "Checking number..."; msg.className = "success";
+
+        db.collection("users").doc(phone).get().then((doc) => {
+            if (doc.exists) {
+                const data = doc.data();
+                tempUser = { phone: phone, email: data.email };
+                sendOtpViaGoogle('reset', data.email);
+            } else {
+                msg.innerText = "Account not found!"; msg.className = "error";
+            }
+        });
+    }
+
+    function verifyOtp() {
+        if (document.getElementById('inputOtp').value == generatedOtp) {
+            hideAll();
+            document.getElementById('view-pin').classList.remove('hidden');
+        } else {
+            document.getElementById('otpMsg').innerText = "Incorrect Code!";
+            document.getElementById('otpMsg').className = "error";
+        }
+    }
+
+    function savePin() {
+        const pin = document.getElementById('newPin').value;
+        const confirm = document.getElementById('confirmPin').value;
+        
+        if (pin.length !== 6 || pin !== confirm) return alert("PINs do not match or must be 6 digits!");
+
+        let dataToSave = {
+            pin: pin,
+            updatedAt: new Date()
+        };
+
+        if (currentFlow === 'register') {
+            dataToSave.name = tempUser.name;
+            dataToSave.phone = tempUser.phone;
+            dataToSave.email = tempUser.email;
+            dataToSave.createdAt = new Date();
+        }
+
+        db.collection("users").doc(tempUser.phone).set(dataToSave, { merge: true }).then(() => {
+            alert("Success! Please Login.");
+            showLogin();
+        });
+    }
+
+    // --- LOGIN ---
+    function handleLogin() {
+        const phone = document.getElementById('loginPhone').value;
+        const pin = document.getElementById('loginPin').value;
+        const msg = document.getElementById('loginMsg');
+
+        if (!phone || !pin) { msg.innerText = "Enter Phone & PIN!"; msg.className = "error"; return; }
+
+        msg.innerText = "Verifying...";
+        msg.className = "success";
+
+        db.collection("users").doc(phone).get().then((doc) => {
+            if (doc.exists) {
+                const data = doc.data();
+                if (data.pin == pin) {
+                    // Session Storage (Temporary)
+                    sessionStorage.setItem('tempUserPhone', phone);
+                    sessionStorage.setItem('tempUserName', data.name);
+                    
+                    msg.innerText = "✅ Login Successful!";
+                    
+                    setTimeout(() => {
+                        window.location.href = "dashboard.html";
+                    }, 1000);
+                } else {
+                    msg.innerText = "❌ Incorrect PIN!"; msg.className = "error";
+                }
+            } else {
+                msg.innerText = "❌ Account Not Found!"; msg.className = "error";
+            }
+        });
+    }
+</script>
+
+</body>
+</html>

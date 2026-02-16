@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Recycle Bin - Stashio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f3f4f6; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .card { transition: all 0.2s ease; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 9999px; font-weight: 600; text-transform: uppercase; }
+        .type-cash_in { background: #d1fae5; color: #065f46; }
+        .type-cash_out { background: #fee2e2; color: #991b1b; }
+        .type-sell { background: #dbeafe; color: #1e40af; }
+        .type-product { background: #f3e8ff; color: #6b21a8; }
+        
+        /* Mobile Optimization */
+        @media (max-width: 640px) {
+            .action-btn { padding: 8px 12px; font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body class="pb-20">
+
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <a href="home.html" class="text-gray-600 hover:text-blue-600 transition">
+                    <i class="fas fa-arrow-left text-xl"></i>
+                </a>
+                <h1 class="text-xl font-bold text-gray-800">Recycle Bin</h1>
+            </div>
+            <div class="text-xs text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+                <i class="fas fa-history mr-1"></i> Auto-delete in 30 days
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-4 py-6">
+        
+        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 rounded-r shadow-sm">
+            <div class="flex">
+                <div class="flex-shrink-0">
+                    <i class="fas fa-info-circle text-blue-500"></i>
+                </div>
+                <div class="ml-3">
+                    <p class="text-sm text-blue-700">
+                        Deleted items are stored here temporarily. <br>
+                        <strong>Restore</strong> puts data back & adjusts balance. <br>
+                        <strong>Delete Forever</strong> removes it permanently.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div id="loader" class="text-center py-10">
+            <i class="fas fa-circle-notch fa-spin text-3xl text-blue-500"></i>
+            <p class="text-gray-500 mt-2">Loading deleted items...</p>
+        </div>
+
+        <div id="empty-state" class="hidden flex flex-col items-center justify-center py-16 text-center">
+            <div class="bg-gray-200 rounded-full p-6 mb-4">
+                <i class="fas fa-trash-restore text-4xl text-gray-400"></i>
+            </div>
+            <h3 class="text-lg font-medium text-gray-900">Bin is Empty</h3>
+            <p class="text-gray-500 max-w-xs mx-auto">Good job! No deleted data found. Everything is clean.</p>
+        </div>
+
+        <div id="bin-list" class="space-y-4">
+            </div>
+
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { 
+            getFirestore, collection, query, orderBy, onSnapshot, 
+            doc, runTransaction, deleteDoc, getDoc 
+        } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+            authDomain: "stashio-6b332.firebaseapp.com",
+            databaseURL: "https://stashio-6b332-default-rtdb.firebaseio.com",
+            projectId: "stashio-6b332",
+            storageBucket: "stashio-6b332.firebasestorage.app",
+            messagingSenderId: "210525763748",
+            appId: "1:210525763748:web:372466a48071cb53fc4e31"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const RECYCLE_COL = "recycle_bin";
+        const SETTINGS_COL = "cash_settings";
+        const shopId = localStorage.getItem('activeShopId') || 'shop_demo_01';
+
+        // --- 1. Fetch Data ---
+        const q = query(collection(db, RECYCLE_COL), orderBy("deleted_at", "desc"));
+        
+        onSnapshot(q, (snapshot) => {
+            const listEl = document.getElementById('bin-list');
+            const loader = document.getElementById('loader');
+            const emptyState = document.getElementById('empty-state');
+            
+            loader.classList.add('hidden');
+            listEl.innerHTML = '';
+
+            if (snapshot.empty) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            snapshot.forEach(docSnap => {
+                const item = docSnap.data();
+                const id = docSnap.id;
+                
+                // Date Formatting
+                const deletedDate = item.deleted_at ? new Date(item.deleted_at).toLocaleDateString() : 'N/A';
+                const daysLeft = Math.ceil((item.auto_delete_at - Date.now()) / (1000 * 60 * 60 * 24));
+                
+                // Visual Logic
+                let icon = 'fa-file';
+                let typeLabel = item.type || 'Unknown';
+                let amountHtml = '';
+
+                if (item.type === 'cash_in' || item.type === 'cash_out') {
+                    icon = item.type === 'cash_in' ? 'fa-arrow-down' : 'fa-arrow-up';
+                    amountHtml = `<span class="font-bold ${item.type === 'cash_in' ? 'text-green-600' : 'text-red-600'}">৳${item.amount}</span>`;
+                } else if (item.type === 'sell') {
+                    icon = 'fa-shopping-cart';
+                    amountHtml = `<span class="font-bold text-blue-600">৳${item.amount}</span>`;
+                }
+
+                const row = `
+                <div class="bg-white rounded-lg shadow-sm p-4 card border border-gray-100 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div class="flex gap-3">
+                            <div class="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500">
+                                <i class="fas ${icon}"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-gray-800 capitalize">${item.note || item.type}</h4>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="badge type-${item.type}">${typeLabel}</span>
+                                    <span class="text-xs text-gray-400">• Deleted: ${deletedDate}</span>
+                                </div>
+                                <div class="mt-1 text-xs text-red-400 font-medium">
+                                    <i class="fas fa-clock"></i> Expires in ${daysLeft} days
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            ${amountHtml}
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 flex gap-2 border-t pt-3 justify-end">
+                         <button onclick="permanentDelete('${id}')" 
+                            class="action-btn px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50 text-sm font-medium transition">
+                            <i class="fas fa-trash-alt mr-1"></i> Delete Forever
+                        </button>
+                        <button onclick="restoreData('${id}')" 
+                            class="action-btn px-4 py-1.5 rounded-lg bg-green-500 hover:bg-green-600 text-white text-sm font-medium shadow-sm transition">
+                            <i class="fas fa-undo mr-1"></i> Restore
+                        </button>
+                    </div>
+                </div>`;
+                
+                listEl.insertAdjacentHTML('beforeend', row);
+            });
+        });
+
+        // --- 2. Restore Logic (UPDATED) ---
+        window.restoreData = async (recycleId) => {
+            if (!confirm("Confirm Restore? This will update your Balance and Transaction List.")) return;
+
+            const recycleRef = doc(db, RECYCLE_COL, recycleId);
+            const settingsRef = doc(db, SETTINGS_COL, shopId);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    // ১. রিসাইকেল বিন থেকে ডাটা পড়া
+                    const recDoc = await transaction.get(recycleRef);
+                    if (!recDoc.exists()) throw "Document not found inside Recycle Bin!";
+                    
+                    const data = recDoc.data();
+                    
+                    // ২. ব্যালেন্স এডজাস্ট করা
+                    const settingsDoc = await transaction.get(settingsRef);
+                    let currentBal = settingsDoc.exists() ? (settingsDoc.data().current_balance || 0) : 0;
+                    const amount = Number(data.amount) || 0;
+
+                    if (data.type === 'cash_in') {
+                        currentBal += amount; // টাকা ফিরে আসলো
+                    } else if (data.type === 'cash_out') {
+                        currentBal -= amount; // খরচ আবার যুক্ত হলো, তাই ব্যালেন্স কমবে
+                    } else if (data.type === 'sell') {
+                        currentBal += amount; // সেলের টাকা ফিরে আসলো
+                    }
+
+                    // ৩. ডাটা ক্লিন করা (garbage fields সরানো)
+                    // আমরা is_deleted, deleted_at, auto_delete_at এগুলো বাদ দিয়ে মূল ডাটা ফেরত নেব
+                    const { 
+                        is_deleted, 
+                        deleted_at, 
+                        auto_delete_at, 
+                        original_path, 
+                        collection_name, 
+                        deleted_by_role, 
+                        ...originalData 
+                    } = data;
+
+                    // ৪. আসল কালেকশনে ডাটা রাইট করা (Restore Operation)
+                    // original_path ব্যবহার করে আমরা সঠিক কালেকশনে ডাটা পাঠাচ্ছি
+                    if(!data.original_path) throw "Original path missing!";
+                    const targetRef = doc(db, data.original_path);
+                    transaction.set(targetRef, originalData);
+
+                    // ৫. ব্যালেন্স আপডেট
+                    transaction.set(settingsRef, { current_balance: currentBal }, { merge: true });
+                    
+                    // ৬. রিসাইকেল বিন থেকে মুছে ফেলা
+                    transaction.delete(recycleRef);
+                });
+
+                alert("Successfully Restored! Check your Transaction list.");
+            } catch (error) {
+                console.error("Restore Error:", error);
+                alert("Failed to restore: " + error.message);
+            }
+        };
+
+        // --- 3. Permanent Delete Logic ---
+        window.permanentDelete = async (id) => {
+            if (!confirm("⚠️ WARNING: This cannot be undone!\nAre you sure you want to delete this forever?")) return;
+
+            try {
+                await deleteDoc(doc(db, RECYCLE_COL, id));
+                alert("Permanently deleted.");
+            } catch (error) {
+                console.error(error);
+                alert("Error deleting.");
+            }
+        };
+    </script>
+</body>
+</html>

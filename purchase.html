@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Purchase Entry - Stashio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
+        ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .slide-in { animation: slideIn 0.3s ease-out forwards; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        /* Print Styles */
+        @media print {
+            body * { visibility: hidden; }
+            #view-receipt, #view-receipt * { visibility: visible; }
+            #view-receipt { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 20px; }
+            .no-print { display: none !important; }
+        }
+        /* Radio Button Style */
+        .radio-label input:checked ~ div { border-color: #2563eb; background-color: #eff6ff; }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen overflow-hidden">
+
+    <div id="view-selection" class="flex flex-col h-full">
+        <header class="bg-white shadow-sm px-4 py-3 flex justify-between items-center z-10">
+            <div class="flex items-center gap-3">
+                <a href="home.html" class="text-gray-600 text-xl"><i class="fas fa-arrow-left"></i></a>
+                <h1 class="text-xl font-bold text-gray-800">পণ্য ক্রয় (Purchase)</h1>
+            </div>
+            <a href="product_list.html" class="bg-blue-50 text-blue-600 px-3 py-2 rounded-lg text-sm font-bold">
+                <i class="fas fa-plus-circle mr-1"></i> নতুন পণ্য
+            </a>
+        </header>
+
+        <div class="p-4 bg-white border-b">
+            <div class="flex gap-2">
+                <div class="relative flex-1">
+                    <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" id="searchInput" placeholder="নাম বা কোড দিয়ে খুঁজুন..." class="w-full pl-10 pr-4 py-3 bg-gray-100 border-none rounded-xl focus:ring-2 focus:ring-blue-500 transition text-sm">
+                </div>
+                <button onclick="startScanner()" class="bg-gray-800 text-white w-12 rounded-xl flex items-center justify-center shadow active:scale-95">
+                    <i class="fas fa-barcode text-lg"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4" id="productGrid">
+            <div class="text-center py-10 text-gray-400">Loading...</div>
+        </div>
+
+        <div class="bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] flex justify-between items-center z-10">
+            <div>
+                <p class="text-gray-500 text-sm">কার্টে যুক্ত হয়েছে:</p>
+                <p class="text-xl font-bold text-blue-600"><span id="cartCount">0</span> টি পণ্য</p>
+            </div>
+            <button onclick="goToCheckout()" class="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-700 transition flex items-center gap-2 disabled:bg-gray-400" id="btnToCheckout" disabled>
+                এগিয়ে যান <i class="fas fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+
+    <div id="view-checkout" class="flex flex-col h-full hidden slide-in bg-gray-50">
+        <header class="bg-white shadow-sm px-4 py-3 flex items-center gap-3 z-10">
+            <button onclick="showView('view-selection')" class="text-gray-600 text-xl"><i class="fas fa-arrow-left"></i></button>
+            <h1 class="text-xl font-bold text-gray-800">ক্রয়ের বিবরণ</h1>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 pb-24">
+            <div class="bg-white p-4 rounded-2xl shadow-sm mb-4 space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500">ব্যাচ নং</label>
+                        <input type="text" id="batchNo" class="w-full p-2 border rounded-lg text-sm bg-gray-50 font-mono">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500">চালান নং</label>
+                        <input type="text" id="challanNo" class="w-full p-2 border rounded-lg text-sm bg-gray-50 font-mono">
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="flex-1">
+                        <label class="text-xs font-bold text-gray-500">সাপ্লায়ার</label>
+                        <select id="supplierSelect" class="w-full p-2 border rounded-lg text-sm bg-gray-50">
+                            <option value="Local">লোকাল (কোনো প্রতিষ্ঠান নয়)</option>
+                        </select>
+                    </div>
+                    <div class="w-1/3">
+                        <label class="text-xs font-bold text-gray-500">তারিখ</label>
+                        <input type="date" id="purchaseDate" class="w-full p-2 border rounded-lg text-sm bg-gray-50">
+                    </div>
+                </div>
+                 <div class="flex items-center justify-between border rounded-lg p-2 bg-gray-50">
+                    <div class="flex items-center gap-2 text-sm text-gray-600">
+                        <i class="fas fa-receipt"></i> সাপ্লায়ার মেমো/রসিদ
+                    </div>
+                    <button onclick="document.getElementById('memoInput').click()" class="bg-white border px-3 py-1 rounded text-xs flex items-center gap-1 hover:bg-gray-100">
+                        <i class="fas fa-camera"></i> আপলোড
+                        <input type="file" id="memoInput" class="hidden" onchange="uploadMemo(this)">
+                    </button>
+                </div>
+                <p id="uploadStatus" class="text-xs text-center hidden"></p>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm overflow-hidden mb-4">
+                <div class="bg-blue-50 px-4 py-2 text-xs font-bold text-blue-800 flex justify-between">
+                    <span>পণ্যের নাম ও পরিমাণ</span>
+                    <span>দর ও মোট</span>
+                </div>
+                <div id="cartItemsList" class="divide-y divide-gray-100">
+                    </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm space-y-4">
+                <h3 class="font-bold text-gray-800">পেমেন্ট ও মোট</h3>
+                
+                <div class="flex justify-between items-center text-lg font-bold">
+                    <span>সর্বমোট:</span>
+                    <span class="text-blue-600" id="grandTotalDisplay">৳0</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500">পরিশোধ (টাকা)</label>
+                        <input type="number" id="paidInput" oninput="calculateSummary()" class="w-full p-3 border-2 border-blue-200 rounded-xl text-lg font-bold outline-none focus:border-blue-500">
+                    </div>
+                    <div class="text-right">
+                        <label class="text-xs font-bold text-gray-500">বাকি আছে</label>
+                        <p class="text-xl font-bold text-red-500 mt-1" id="dueDisplay">৳0</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-gray-500 mb-2 block">পরিশোধের মাধ্যম</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="radio-label cursor-pointer">
+                            <input type="radio" name="payMethod" value="নগদ" checked class="hidden">
+                            <div class="border-2 rounded-xl p-2 text-center text-sm font-bold transition">নগদ</div>
+                        </label>
+                        <label class="radio-label cursor-pointer">
+                            <input type="radio" name="payMethod" value="বিকাশ/নগদ" class="hidden">
+                            <div class="border-2 rounded-xl p-2 text-center text-sm font-bold transition">বিকাশ/নগদ</div>
+                        </label>
+                        <label class="radio-label cursor-pointer">
+                            <input type="radio" name="payMethod" value="ব্যাংক চেক" class="hidden">
+                            <div class="border-2 rounded-xl p-2 text-center text-sm font-bold transition">ব্যাংক চেক</div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] fixed bottom-0 w-full z-20">
+            <button id="confirmBtn" onclick="confirmPurchase()" class="w-full bg-green-600 text-white py-3 rounded-xl font-bold text-lg hover:bg-green-700 transition shadow-lg active:scale-95">
+                ক্রয় নিশ্চিত করুন <i class="fas fa-check-circle ml-2"></i>
+            </button>
+        </div>
+    </div>
+
+
+    <div id="view-receipt" class="flex flex-col h-full hidden bg-white">
+        <header class="bg-white shadow-sm px-4 py-3 flex justify-between items-center no-print">
+            <h1 class="text-xl font-bold text-gray-800">ক্রয় রসিদ</h1>
+            <button onclick="location.reload()" class="text-gray-600"><i class="fas fa-times text-xl"></i></button>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-6">
+            <div class="text-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800" id="rShopName">My Shop</h2>
+                <p class="text-sm text-gray-500">ক্রয় মেমো (Purchase Memo)</p>
+            </div>
+
+            <div class="flex justify-between text-sm mb-4">
+                <div>
+                    <p>সাপ্লায়ার: <span class="font-bold" id="rSupplier"></span></p>
+                    <p>তারিখ: <span id="rDate"></span></p>
+                </div>
+                <div class="text-right">
+                    <p>চালান নং: <span class="font-bold" id="rChallan"></span></p>
+                    <p>ব্যাচ নং: <span id="rBatch"></span></p>
+                </div>
+            </div>
+
+            <table class="w-full text-sm mb-6">
+                <thead>
+                    <tr class="border-b-2 border-gray-800">
+                        <th class="text-left py-2">পণ্য</th>
+                        <th class="text-center py-2">পরিমাণ</th>
+                        <th class="text-right py-2">মোট</th>
+                    </tr>
+                </thead>
+                <tbody id="rTableBody" class="divide-y">
+                    </tbody>
+                <tfoot>
+                    <tr class="font-bold border-t-2 border-gray-800"><td colspan="2" class="text-right py-2">সর্বমোট:</td><td class="text-right py-2" id="rTotal"></td></tr>
+                    <tr><td colspan="2" class="text-right py-1">পরিশোধ:</td><td class="text-right py-1" id="rPaid"></td></tr>
+                    <tr class="text-red-600 font-bold"><td colspan="2" class="text-right py-1">বাকি:</td><td class="text-right py-1" id="rDue"></td></tr>
+                </tfoot>
+            </table>
+            <p class="text-sm">পেমেন্ট মাধ্যম: <span class="font-bold" id="rMethod"></span></p>
+        </div>
+
+        <div class="p-4 bg-white border-t no-print flex gap-3">
+            <button onclick="window.print()" class="flex-1 bg-gray-800 text-white py-3 rounded-xl font-bold hover:bg-black transition">
+                <i class="fas fa-print mr-2"></i> প্রিন্ট করুন
+            </button>
+            <button onclick="location.reload()" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition">
+                নতুন ক্রয়
+            </button>
+        </div>
+    </div>
+
+
+    <div id="scannerModal" class="fixed inset-0 bg-black z-[100] hidden flex flex-col items-center justify-center">
+        <div id="reader" class="w-full max-w-sm h-80 bg-black border-2 border-blue-500"></div>
+        <button onclick="stopScanner()" class="mt-8 bg-white text-red-600 px-8 py-3 rounded-full font-bold">বন্ধ করুন</button>
+    </div>
+
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getDatabase, ref, push, set, update, onValue, get, runTransaction } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+            authDomain: "stashio-6b332.firebaseapp.com",
+            databaseURL: "https://stashio-6b332-default-rtdb.firebaseio.com",
+            projectId: "stashio-6b332",
+            storageBucket: "stashio-6b332.firebasestorage.app",
+            messagingSenderId: "210525763748",
+            appId: "1:210525763748:web:372466a48071cb53fc4e31"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const IMGBB_API_KEY = "0987dd0d8cae9aa6bbe0b075b4464432";
+        const SHOP_ID = 'shop_demo_01'; // Replace with dynamic shop ID later
+
+        let allProducts = [];
+        let cart = {}; // Format: { productId: { ...productData, qty, purchaseRate } }
+        let html5QrcodeScanner = null;
+        let memoUrl = "";
+
+        // --- INIT ---
+        window.onload = () => {
+            // Set Default Date
+            document.getElementById('purchaseDate').valueAsDate = new Date();
+            // Generate Random Batch/Challan numbers
+            document.getElementById('batchNo').value = "BAT-" + Math.floor(100000 + Math.random() * 900000);
+            document.getElementById('challanNo').value = "PUR-" + Math.floor(1000 + Math.random() * 9000);
+        };
+
+        // --- 1. LOAD DATA ---
+        onValue(ref(db, 'product_list'), (snap) => {
+            const grid = document.getElementById('productGrid');
+            grid.innerHTML = '';
+            allProducts = [];
+            if (snap.exists()) {
+                allProducts = Object.entries(snap.val()).map(([id, val]) => ({ id, ...val })).filter(p => !p.is_deleted);
+                renderProductGrid(allProducts);
+            } else {
+                grid.innerHTML = '<div class="text-center py-10 text-gray-400">No products found</div>';
+            }
+        });
+
+        onValue(ref(db, 'contacts/suppliers'), (snap) => {
+            const select = document.getElementById('supplierSelect');
+            select.innerHTML = '<option value="Local">লোকাল (কোনো প্রতিষ্ঠান নয়)</option>';
+            if(snap.exists()){
+                Object.values(snap.val()).forEach(s => {
+                    select.innerHTML += `<option value="${s.name}">${s.name}</option>`;
+                });
+            }
+        });
+
+        function renderProductGrid(products) {
+            const grid = document.getElementById('productGrid');
+            grid.innerHTML = '';
+            products.forEach(p => {
+                const img = p.image || 'https://via.placeholder.com/80';
+                const isInCart = cart[p.id] !== undefined;
+                
+                const html = `
+                <div class="bg-white p-3 rounded-2xl border-2 ${isInCart ? 'border-blue-500 bg-blue-50' : 'border-transparent'} shadow-sm flex items-center gap-3 cursor-pointer transition-all" onclick="toggleCart('${p.id}')">
+                    <img src="${img}" class="w-14 h-14 rounded-xl object-cover bg-gray-100 border">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-bold text-gray-800 truncate">${p.name}</h4>
+                        <div class="text-xs text-gray-500 flex gap-2 mt-1">
+                            <span class="bg-gray-100 px-2 py-0.5 rounded">স্টক: ${p.stock}</span>
+                            <span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-bold">ক্রয়: ৳${p.buy_price}</span>
+                        </div>
+                    </div>
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center ${isInCart ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-400'} transition">
+                        <i class="fas ${isInCart ? 'fa-check' : 'fa-plus'}"></i>
+                    </div>
+                </div>`;
+                grid.insertAdjacentHTML('beforeend', html);
+            });
+            updateCartCount();
+        }
+
+        // --- 2. CART LOGIC ---
+        window.toggleCart = (id) => {
+            if(cart[id]) {
+                delete cart[id]; // Remove if already in cart
+            } else {
+                const product = allProducts.find(p => p.id === id);
+                cart[id] = { 
+                    ...product, 
+                    qty: 1, 
+                    purchaseRate: product.buy_price // Default to current buy price
+                };
+            }
+            renderProductGrid(allProducts); // Re-render to update UI state
+        };
+
+        function updateCartCount() {
+            const count = Object.keys(cart).length;
+            document.getElementById('cartCount').innerText = count;
+            document.getElementById('btnToCheckout').disabled = count === 0;
+        }
+
+        // --- 3. CHECKOUT VIEW ---
+        window.goToCheckout = () => {
+            renderCartItems();
+            calculateSummary();
+            showView('view-checkout');
+        };
+
+        function renderCartItems() {
+            const list = document.getElementById('cartItemsList');
+            list.innerHTML = '';
+            Object.values(cart).forEach((item, index) => {
+                const lineTotal = item.qty * item.purchaseRate;
+                const html = `
+                <div class="p-4 flex justify-between items-center gap-4">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-bold text-gray-800 truncate">${item.name}</h4>
+                        <div class="flex items-center gap-2 mt-2">
+                            <button onclick="updateCartQty('${item.id}', -1)" class="w-8 h-8 bg-red-50 text-red-500 rounded-lg flex items-center justify-center"><i class="fas fa-minus"></i></button>
+                            <input type="number" value="${item.qty}" onchange="updateCartQty('${item.id}', 0, this.value)" class="w-14 text-center border rounded-lg p-1 font-bold outline-none">
+                            <button onclick="updateCartQty('${item.id}', 1)" class="w-8 h-8 bg-green-50 text-green-600 rounded-lg flex items-center justify-center"><i class="fas fa-plus"></i></button>
+                            <span class="text-xs text-gray-500 ml-1">${item.unit}</span>
+                        </div>
+                    </div>
+                    <div class="text-right flex flex-col items-end gap-1">
+                        <div class="flex items-center gap-1 text-sm">
+                            <span class="text-gray-500">দর:</span>
+                            <input type="number" value="${item.purchaseRate}" onchange="updateCartRate('${item.id}', this.value)" class="w-16 text-right border rounded-lg p-1 font-bold outline-none text-blue-600">
+                            <span class="text-gray-500">৳</span>
+                        </div>
+                        <p class="font-extrabold text-gray-800 text-lg">৳${lineTotal}</p>
+                        <button onclick="removeCartItem('${item.id}')" class="text-red-400 text-xs hover:text-red-600"><i class="fas fa-trash"></i> মুছে ফেলুন</button>
+                    </div>
+                </div>`;
+                list.insertAdjacentHTML('beforeend', html);
+            });
+            if(Object.keys(cart).length === 0) showView('view-selection'); // Go back if empty
+        }
+
+        window.updateCartQty = (id, change, manualValue = null) => {
+            let newQty = manualValue ? Number(manualValue) : cart[id].qty + change;
+            if(newQty <= 0) {
+                if(confirm("পণ্যটি কার্ট থেকে মুছে ফেলবেন?")) delete cart[id];
+            } else {
+                cart[id].qty = newQty;
+            }
+            renderCartItems();
+            calculateSummary();
+            updateCartCount();
+        };
+
+        window.updateCartRate = (id, value) => {
+            cart[id].purchaseRate = Number(value) || 0;
+            renderCartItems();
+            calculateSummary();
+        };
+
+        window.removeCartItem = (id) => {
+            delete cart[id];
+            renderCartItems();
+            calculateSummary();
+            updateCartCount();
+        }
+
+        window.calculateSummary = () => {
+            let total = 0;
+            Object.values(cart).forEach(item => { total += item.qty * item.purchaseRate; });
+            
+            document.getElementById('grandTotalDisplay').innerText = `৳${total}`;
+            
+            const paidStr = document.getElementById('paidInput').value;
+            const paid = paidStr === '' ? total : Number(paidStr); // Default to full paid if empty
+            if(paidStr === '') document.getElementById('paidInput').value = total;
+            
+            const due = total - paid;
+            document.getElementById('dueDisplay').innerText = `৳${due > 0 ? due : 0}`;
+            window.checkoutSummary = { total, paid, due };
+        };
+
+        // --- 4. CONFIRM PURCHASE ---
+        window.confirmPurchase = async () => {
+            if(Object.keys(cart).length === 0) return alert("কার্ট খালি!");
+            
+            const btn = document.getElementById('confirmBtn');
+            btn.innerText = "প্রসেসিং হচ্ছে...";
+            btn.disabled = true;
+
+            const { total, paid, due } = window.checkoutSummary;
+            const purchaseData = {
+                batch_no: document.getElementById('batchNo').value,
+                challan_no: document.getElementById('challanNo').value,
+                supplier: document.getElementById('supplierSelect').value,
+                date: document.getElementById('purchaseDate').value,
+                items: Object.values(cart), // Save items array
+                total_amount: total,
+                paid_amount: paid,
+                due_amount: due,
+                payment_method: document.querySelector('input[name="payMethod"]:checked').value,
+                memo_image: memoUrl,
+                created_at: Date.now()
+            };
+
+            try {
+                // 1. Save to history
+                await push(ref(db, 'purchase_history'), purchaseData);
+
+                // 2. Update Stock & Buy Price in product_list
+                const updates = {};
+                purchaseData.items.forEach(item => {
+                    const productRef = `product_list/${item.id}`;
+                    const currentProduct = allProducts.find(p => p.id === item.id);
+                    const newStock = (currentProduct ? Number(currentProduct.stock) : 0) + item.qty;
+                    
+                    updates[`${productRef}/stock`] = newStock;
+                    updates[`${productRef}/buy_price`] = item.purchaseRate; // Update buy price to latest rate
+                });
+                await update(ref(db), updates);
+
+                // 3. Update Cash Box (Decrease Balance)
+                if(paid > 0) {
+                    await runTransaction(ref(db, `cash_settings/${SHOP_ID}/current_balance`), (bal) => (bal || 0) - paid);
+                    await push(ref(db, 'cash_transactions'), {
+                        shop_id: SHOP_ID, type: 'cash_out', source: 'purchase',
+                        amount: paid, note: `Purchase: ${purchaseData.challan_no}`, created_at: Date.now()
+                    });
+                }
+
+                generateReceipt(purchaseData);
+                showView('view-receipt');
+
+            } catch (err) {
+                alert("Error: " + err.message);
+                btn.innerText = "ক্রয় নিশ্চিত করুন";
+                btn.disabled = false;
+            }
+        };
+
+        // --- 5. EXTRAS ---
+        window.uploadMemo = async (input) => {
+            const file = input.files[0];
+            if(!file) return;
+            const status = document.getElementById('uploadStatus');
+            status.innerText = "আপলোড হচ্ছে..."; status.classList.remove('hidden', 'text-green-600', 'text-red-600');
+            
+            const fd = new FormData(); fd.append("image", file);
+            try {
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: fd });
+                const d = await res.json();
+                if(d.success) {
+                    memoUrl = d.data.url;
+                    status.innerText = "মেমো আপলোড সফল হয়েছে ✅"; status.classList.add('text-green-600');
+                } else throw new Error("Upload failed");
+            } catch(e) { 
+                status.innerText = "আপলোড ব্যর্থ হয়েছে ❌"; status.classList.add('text-red-600');
+            }
+        };
+
+        function generateReceipt(data) {
+            // Get Shop Info (Optional: Fetch from settings)
+            document.getElementById('rShopName').innerText = "Stashio Store"; 
+
+            document.getElementById('rSupplier').innerText = data.supplier;
+            document.getElementById('rDate').innerText = data.date;
+            document.getElementById('rChallan').innerText = data.challan_no;
+            document.getElementById('rBatch').innerText = data.batch_no;
+            
+            const tbody = document.getElementById('rTableBody');
+            tbody.innerHTML = '';
+            data.items.forEach(item => {
+                tbody.innerHTML += `<tr>
+                    <td class="text-left py-2">${item.name} <br><span class="text-xs text-gray-500">@ ${item.purchaseRate}</span></td>
+                    <td class="text-center py-2">${item.qty} ${item.unit}</td>
+                    <td class="text-right py-2">${item.qty * item.purchaseRate} ৳</td>
+                </tr>`;
+            });
+            document.getElementById('rTotal').innerText = data.total_amount + " ৳";
+            document.getElementById('rPaid').innerText = data.paid_amount + " ৳";
+            document.getElementById('rDue').innerText = data.due_amount + " ৳";
+            document.getElementById('rMethod').innerText = data.payment_method;
+        }
+
+        // Helpers
+        window.showView = (id) => {
+            ['view-selection', 'view-checkout', 'view-receipt'].forEach(v => document.getElementById(v).classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        };
+
+        // Search & Scan
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allProducts.filter(p => p.name.toLowerCase().includes(term) || (p.barcode && p.barcode.includes(term)));
+            renderProductGrid(filtered);
+        });
+
+        window.startScanner = () => {
+            document.getElementById('scannerModal').classList.remove('hidden');
+            html5QrcodeScanner = new Html5Qrcode("reader");
+            html5QrcodeScanner.start({ facingMode: "environment" }, { fps: 10 }, (txt) => {
+                window.stopScanner();
+                document.getElementById('searchInput').value = txt;
+                document.getElementById('searchInput').dispatchEvent(new Event('input'));
+            });
+        };
+        window.stopScanner = () => {
+            html5QrcodeScanner.stop().then(() => document.getElementById('scannerModal').classList.add('hidden'));
+        };
+    </script>
+</body>
+</html>
